@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  button,input,select{font-family:inherit;}
+  body{
+    --primary:#4b6cb7; --primary-dark:#182848; --primary-soft:#eef3fb; --accent:#36A2EB;
+    --bg:#f0f3f9; --card:#ffffff; --text:#1a2233; --muted:#6b7487; --border:#e4e9f2;
+    --grad:linear-gradient(135deg,#4b6cb7 0%,#182848 100%);
+    --shadow:0 2px 6px rgba(24,40,72,.04), 0 8px 24px rgba(24,40,72,.07);
+    --shadow-hover:0 4px 10px rgba(24,40,72,.06), 0 16px 34px rgba(24,40,72,.13);
+    font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    font-weight:500; background:var(--bg); color:var(--text); min-height:100vh;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    transition:background .3s;
+  }
+  body.theme-overdue{
+    --primary:#d32f2f; --primary-dark:#7a1010; --primary-soft:#fdeeee; --accent:#ff6b6b;
+    --bg:#fbf1f1; --border:#f3dada;
+    --grad:linear-gradient(135deg,#e53935 0%,#8e1414 100%);
+    --shadow:0 2px 6px rgba(122,16,16,.04), 0 8px 24px rgba(122,16,16,.08);
+    --shadow-hover:0 4px 10px rgba(122,16,16,.06), 0 16px 34px rgba(122,16,16,.15);
+  }
+  .num{font-variant-numeric:tabular-nums;}
+
+  /* ===== App bar ===== */
+  .appbar{position:sticky;top:0;z-index:100;background:var(--grad);color:#fff;overflow:hidden;
+    padding:calc(14px + env(safe-area-inset-top)) 14px 0;box-shadow:0 6px 22px rgba(0,0,0,.16);}
+  .appbar::before,.appbar::after{content:'';position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.07);}
+  .appbar::before{width:280px;height:280px;top:-140px;right:-70px;}
+  .appbar::after{width:190px;height:190px;bottom:-120px;left:22%;}
+  .appbar-row,.tabs{position:relative;z-index:1;}
+  .appbar-row{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1200px;margin:0 auto;}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0;}
+  .brand-ic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);
+    display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;}
+  .app-title{font-size:19px;font-weight:800;letter-spacing:-.2px;line-height:1.2;}
+  .app-sub{font-size:12px;font-weight:500;opacity:.85;margin-top:2px;}
+  .icon-btn{width:42px;height:42px;border-radius:13px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.14);color:#fff;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:.2s;}
+  .icon-btn:hover{background:rgba(255,255,255,.24);}
+  .icon-btn:active{transform:scale(.93) rotate(-30deg);}
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0;max-width:1200px;margin:0 auto;scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{flex-shrink:0;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.10);color:#fff;
+    padding:8px 15px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+    display:flex;align-items:center;gap:7px;transition:.2s;}
+  .tab:hover{background:rgba(255,255,255,.18);}
+  .tab.active{background:#fff;color:var(--primary-dark);border-color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.18);}
+  .tab.tab-overdue:not(.active){background:rgba(255,70,70,.30);border-color:rgba(255,180,180,.7);}
+  .tab .count{background:#ff3b3b;color:#fff;border-radius:999px;font-size:11px;padding:1px 8px;font-weight:700;}
+  .tab.active .count{background:#d32f2f;}
+
+  main{max-width:1200px;margin:0 auto;padding:16px 12px calc(96px + env(safe-area-inset-bottom));}
+
+  /* ===== Stats ===== */
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;}
+  .stat{position:relative;overflow:hidden;border-radius:16px;padding:13px 14px;color:#fff;box-shadow:var(--shadow);min-width:0;}
+  .stat::after{content:'';position:absolute;right:-22px;top:-22px;width:86px;height:86px;border-radius:50%;background:rgba(255,255,255,.13);}
+  .stat .lbl{position:relative;z-index:1;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;opacity:.95;
+    display:flex;align-items:center;gap:8px;}
+  .stat .ic{width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.22);display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+  .stat .val{position:relative;z-index:1;font-size:21px;font-weight:700;margin-top:8px;letter-spacing:-.3px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
+  .stat.wide{grid-column:1 / -1;}
+  .stat.wide .val{font-size:26px;font-weight:800;}
+  .s-blue{background:linear-gradient(135deg,#3aa8f0,#1c63a3);}
+  .s-green{background:linear-gradient(135deg,#43c4b6,#1d8a80);}
+  .s-orange{background:linear-gradient(135deg,#ffa24a,#d1690a);}
+  .s-purple{background:linear-gradient(135deg,#9a6bff,#5a2fcc);}
+  .s-pink{background:linear-gradient(135deg,#ff6b8b,#c22c4b);}
+  .s-red{background:linear-gradient(135deg,#ff5252,#a61616);}
+  .s-dark{background:linear-gradient(135deg,#6d4c41,#3e2723);}
+  @media(min-width:768px){
+    .stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+    .stat.wide{grid-column:auto;} .stat.wide .val{font-size:22px;}
+  }
+
+  /* ===== Toolbar ===== */
+  .toolbar{position:sticky;top:var(--appbar-h,120px);z-index:50;background:var(--bg);
+    margin:0 -12px;padding:8px 12px;display:flex;gap:8px;align-items:center;}
+  .search{flex:1;position:relative;min-width:0;}
+  .search input{width:100%;height:46px;border:1px solid var(--border);border-radius:14px;padding:0 40px;
+    font-size:16px;font-weight:500;background:#fff;outline:none;color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.03);transition:.2s;}
+  .search input::placeholder{color:#9aa3b5;font-weight:500;}
+  .search input:focus{border-color:var(--primary);box-shadow:0 0 0 4px var(--primary-soft);}
+  .s-ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.55;pointer-events:none;}
+  .s-clr{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:none;
+    border-radius:50%;background:#eef1f6;color:#555;font-size:12px;display:none;cursor:pointer;}
+  .s-clr.show{display:block;}
+  .tb-btn{height:46px;min-width:46px;padding:0 13px;border-radius:14px;border:1px solid var(--border);background:#fff;
+    color:var(--primary-dark);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;
+    gap:7px;position:relative;cursor:pointer;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.03);transition:.2s;}
+  .tb-btn:hover{border-color:var(--primary);}
+  .tb-btn:active{transform:scale(.94);}
+  .tb-btn .badge{position:absolute;top:-6px;right:-6px;background:var(--primary);color:#fff;border-radius:999px;border:2px solid #fff;
+    font-size:10.5px;min-width:20px;height:20px;padding:0 5px;display:none;align-items:center;justify-content:center;font-weight:700;}
+  .tb-btn .badge.show{display:flex;}
+  .tb-label{display:none;}
+  @media(min-width:600px){.tb-label{display:inline;}}
+  .result-bar{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:500;color:var(--muted);margin:4px 2px 12px;gap:8px;}
+  .result-bar b{color:var(--text);font-weight:700;}
+  .link-btn{background:none;border:none;color:var(--primary);font-weight:700;font-size:12.5px;cursor:pointer;padding:4px;white-space:nowrap;}
+
+  /* ===== Cards ===== */
+  .list{display:grid;grid-template-columns:1fr;gap:12px;}
+  @media(min-width:768px){.list{grid-template-columns:repeat(2,1fr);}}
+  @media(min-width:1100px){.list{grid-template-columns:repeat(3,1fr);}}
+  .card{background:var(--card);border-radius:18px;padding:15px 15px 14px 18px;box-shadow:var(--shadow);border:1px solid var(--border);
+    cursor:pointer;position:relative;overflow:hidden;transition:transform .2s, box-shadow .2s;}
+  .card:active{transform:scale(.985);}
+  @media(hover:hover){.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-hover);}}
+  .card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grad);}
+  .card.sev-high::before{background:linear-gradient(180deg,#b71c1c,#5c0a0a);}
+  .card.sev-mid::before{background:linear-gradient(180deg,#ef5350,#c62828);}
+  .card.sev-low::before{background:linear-gradient(180deg,#ffb74d,#f57c00);}
+  .card-top{display:flex;align-items:flex-start;gap:12px;}
+  .avatar{width:42px;height:42px;border-radius:13px;background:var(--grad);color:#fff;font-weight:700;font-size:14.5px;letter-spacing:.5px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 10px rgba(0,0,0,.12);}
+  .card-head{flex:1;min-width:0;}
+  .card-title{font-size:15.5px;font-weight:700;line-height:1.3;letter-spacing:-.2px;word-break:break-word;}
+  .sno{font-size:11px;color:var(--muted);font-weight:600;margin-right:5px;}
+  .card-meta{font-size:12.5px;font-weight:500;color:var(--muted);margin-top:3px;}
+  .sp-line{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;font-weight:600;color:var(--primary-dark);
+    background:var(--primary-soft);padding:4px 10px;border-radius:999px;}
+  .card-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;padding-top:11px;border-top:1px dashed var(--border);gap:10px;}
+  .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:600;}
+  .v{font-size:17px;font-weight:700;color:var(--primary-dark);margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
+  .v.sm{font-size:13.5px;}
+  .right{text-align:right;}
+  .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+  .metric{background:var(--primary-soft);border-radius:12px;padding:9px 10px;min-width:0;}
+  .metric .v{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .metric.bal{background:#fdecec;} .metric.bal .v{color:#c62828;}
+  .badge-st{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;}
+  .st-active{background:#dcf7e6;color:#13703f;}
+  .st-inactive{background:#fde4e8;color:#b3203c;}
+  .st-neutral{background:#e9edf4;color:#495b73;}
+  .st-paid{background:#dcf7e6;color:#13703f;}
+  .st-due{background:#fff2e2;color:#b35c00;}
+  .st-od{background:#ffe2e2;color:#c62828;}
+  .badge-st.sev-high{background:#b71c1c;color:#fff;}
+  .badge-st.sev-mid{background:#ffe2e2;color:#c62828;}
+  .badge-st.sev-low{background:#fff3e0;color:#c25e00;}
+  .empty{text-align:center;color:var(--muted);padding:50px 20px;font-size:14px;font-weight:500;background:#fff;border-radius:18px;border:1px dashed var(--border);grid-column:1/-1;}
+  .empty .e-ic{font-size:38px;margin-bottom:8px;}
+
+  /* ===== Bottom sheets ===== */
+  .backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:900;opacity:0;visibility:hidden;transition:.25s;}
+  .backdrop.show{opacity:1;visibility:visible;}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:#fff;border-radius:22px 22px 0 0;max-height:88vh;
+    display:flex;flex-direction:column;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);
+    box-shadow:0 -10px 40px rgba(0,0,0,.25);max-width:720px;margin:0 auto;}
+  .sheet.show{transform:translateY(0);}
+  .sheet.tall{height:92vh;max-height:92vh;}
+  .sheet-grab{touch-action:none;}
+  .sheet-handle{width:42px;height:5px;border-radius:3px;background:#d5dbe5;margin:9px auto 0;}
+  .sheet-head{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 16px 12px;border-bottom:1px solid #eef1f6;gap:10px;}
+  .sheet-title{font-size:17px;font-weight:700;color:var(--primary-dark);letter-spacing:-.2px;word-break:break-word;}
+  .sheet-sub{font-size:12px;font-weight:500;color:var(--muted);margin-top:3px;}
+  .sheet-close{width:36px;height:36px;border-radius:50%;border:none;background:#f1f4f9;font-size:15px;cursor:pointer;flex-shrink:0;color:#555;}
+  .sheet-body{overflow-y:auto;padding:14px 16px;flex:1;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+  .sheet-foot{display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #eef1f6;}
+  .btn{flex:1;height:48px;border-radius:14px;border:none;font-weight:700;font-size:14.5px;cursor:pointer;}
+  .btn-primary{background:var(--grad);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.15);}
+  .btn-ghost{background:#f1f4f9;color:#333;flex:0 0 auto;padding:0 20px;}
+  .btn-wa{background:#25D366;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;}
+
+  /* Filters */
+  .f-group{margin-bottom:20px;}
+  .f-label{font-size:11.5px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.07em;margin-bottom:9px;
+    display:flex;justify-content:space-between;align-items:center;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{border:1px solid var(--border);background:#fff;color:#374151;padding:8px 13px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;}
+  .chip.on{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .date-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  .date-row label{font-size:11px;color:var(--muted);font-weight:600;display:block;margin-bottom:4px;}
+  .date-row input{width:100%;height:44px;border:1px solid var(--border);border-radius:12px;padding:0 10px;font-size:16px;background:#fff;color:var(--text);}
+  .dealer-search{width:100%;height:42px;border:1px solid var(--border);border-radius:12px;padding:0 12px;font-size:16px;margin-bottom:8px;outline:none;}
+  .check-list{max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:14px;}
+  .check-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #f1f4f8;font-size:14px;font-weight:500;cursor:pointer;}
+  .check-item:last-child{border-bottom:none;}
+  .check-item input{width:18px;height:18px;accent-color:var(--primary);flex-shrink:0;}
+
+  /* Sort */
+  .sort-item{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid #f1f4f8;font-size:15px;font-weight:500;cursor:pointer;}
+  .sort-item.on{color:var(--primary);font-weight:700;}
+  .sort-item .dir{font-size:12.5px;font-weight:700;}
+
+  /* Details */
+  .d-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;}
+  .d-stats .stat{padding:11px 12px;} .d-stats .stat .val{font-size:17px;margin-top:4px;}
+  .sec-title{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:6px 0 10px;}
+  .inv{border:1px solid var(--border);border-radius:16px;padding:13px;margin-bottom:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.03);}
+  .inv-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;}
+  .inv-no{font-weight:700;font-size:14.5px;word-break:break-word;}
+  .inv-date{font-size:12px;font-weight:500;color:var(--muted);margin-top:3px;}
+  .inv-amt{font-weight:700;font-size:15px;color:var(--primary-dark);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .inv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;}
+  .inv-grid .v{font-size:13px;}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .tag{font-size:11px;font-weight:600;background:var(--primary-soft);color:var(--primary-dark);padding:4px 9px;border-radius:8px;}
+  .tag.red{background:#ffe2e2;color:#c62828;}
+
+  /* Loading / toast / back to top */
+  #loadingOverlay{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;}
+  #loadingOverlay.show{display:flex;}
+  .loading-box{background:#fff;padding:28px 36px;border-radius:20px;text-align:center;box-shadow:0 25px 70px rgba(0,0,0,.35);}
+  .spinner{width:46px;height:46px;border:5px solid #e0e7f3;border-top-color:var(--primary);border-right-color:var(--accent);border-radius:50%;
+    animation:spin .8s linear infinite;margin:0 auto 14px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-weight:700;color:var(--primary);font-size:15px;}
+  .loading-sub{font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;}
+  .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+    background:#1f2937;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;opacity:0;visibility:hidden;
+    transition:.25s;z-index:3000;max-width:90vw;text-align:center;}
+  .toast.show{opacity:1;visibility:visible;transform:translateX(-50%);}
+  .fab-top{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,24px);
+    display:flex;align-items:center;gap:9px;padding:7px 18px 7px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.22);
+    background:var(--grad);color:#fff;font-size:13px;font-weight:700;letter-spacing:.3px;white-space:nowrap;
+    box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;visibility:hidden;transition:opacity .3s, visibility .3s, transform .3s;z-index:800;cursor:pointer;}
+  .fab-top.show{opacity:1;visibility:visible;transform:translate(-50%,0);}
+  .fab-top:active{transform:translate(-50%,0) scale(.95);}
+  .fab-top .ar{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;}
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loadingText">Loading Data...</div>
+    <div class="loading-sub" id="loadingSub">Please wait</div>
+  </div>
+</div>
+
+<header class="appbar" id="appbar">
+  <div class="appbar-row">
+    <div class="brand">
+      <div class="brand-ic" id="pageIcon">⏰</div>
+      <div style="min-width:0">
+        <div class="app-title" id="pageTitle">Overdue Payments</div>
+        <div class="app-sub" id="pageSubtitle">Already past due — follow up now</div>
+      </div>
+    </div>
+    <button class="icon-btn" onclick="loadData()" title="Refresh" aria-label="Refresh">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+    </button>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab tab-overdue active" data-tab="overdue">⏰ Overdue <span class="count" id="overdueCount" style="display:none">0</span></button>
+    <button class="tab" data-tab="credit">💳 Credit Billing</button>
+    <button class="tab" data-tab="active">✅ Active Dealers</button>
+    <button class="tab" data-tab="all">🏢 All Dealers</button>
+    <button class="tab" data-tab="last3">🗓️ Last 3 Months</button>
+    <button class="tab" data-tab="last6">📆 Last 6 Months</button>
+  </nav>
+</header>
+
+<main>
+  <section class="stats" id="stats"></section>
+
+  <div class="toolbar" id="toolbar">
+    <div class="search">
+      <span class="s-ic">🔍</span>
+      <input id="searchInput" type="text" placeholder="Search..." autocomplete="off" enterkeyhint="search">
+      <button class="s-clr" id="searchClear" aria-label="Clear">✕</button>
+    </div>
+    <button class="tb-btn" onclick="openFilterSheet()" aria-label="Filter">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>
+      <span class="tb-label">Filter</span><span class="badge" id="filterBadge">0</span>
+    </button>
+    <button class="tb-btn" onclick="openSortSheet()" aria-label="Sort">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>
+      <span class="tb-label">Sort</span><span class="badge" id="sortBadge">•</span>
+    </button>
+    <button class="tb-btn" onclick="exportCSV()" aria-label="Export CSV">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      <span class="tb-label">CSV</span>
+    </button>
+  </div>
+
+  <div class="result-bar">
+    <span id="resultText"></span>
+    <button class="link-btn" id="clearAllBtn" onclick="resetFilters()" style="display:none">Reset all</button>
+  </div>
+
+  <section class="list" id="list"></section>
+</main>
+
+<div class="backdrop" id="backdrop" onclick="closeAllSheets()"></div>
+
+<!-- Filter Sheet -->
+<div class="sheet" id="filterSheet">
+  <div class="sheet-grab">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div><div class="sheet-title">Filters</div><div class="sheet-sub" id="filterSub"></div></div>
+      <button class="sheet-close" onclick="closeAllSheets()">✕</button>
+    </div>
+  </div>
+  <div class="sheet-body" id="filterBody"></div>
+  <div class="sheet-foot">
+    <button class="btn btn-ghost" onclick="resetFilters()">Reset</button>
+    <button class="btn btn-primary" id="filterApplyBtn" onclick="closeAllSheets()">Show Results</button>
+  </div>
+</div>
+
+<!-- Sort Sheet -->
+<div class="sheet" id="sortSheet">
+  <div class="sheet-grab">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div><div class="sheet-title">Sort By</div><div class="sheet-sub">Tap same option again to reverse order</div></div>
+      <button class="sheet-close" onclick="closeAllSheets()">✕</button>
+    </div>
+  </div>
+  <div class="sheet-body" id="sortBody"></div>
+</div>
+
+<!-- Detail Sheet -->
+<div class="sheet tall" id="detailSheet">
+  <div class="sheet-grab">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div style="min-width:0"><div class="sheet-title" id="detailTitle"></div><div class="sheet-sub" id="detailSub"></div></div>
+      <button class="sheet-close" onclick="closeAllSheets()">✕</button>
+    </div>
+  </div>
+  <div class="sheet-body" id="detailBody"></div>
+  <div class="sheet-foot" id="detailFoot" style="display:none"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Back to Top (bottom center) -->
+<button class="fab-top" id="fabTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">
+  <span class="ar">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M5 12l7-7 7 7"/></svg>
+  </span>
+  Back to Top
+</button>
+
+<script>
+  /* ================= CONFIG ================= */
+  const COMPANY_NAME = 'Capital Spindles India Pvt. Ltd.'; // WhatsApp reminder me use hota hai
+  const DEFAULT_TAB = 'overdue';                            // App kis page par khule
+  const MAIN_TABS = ['active','all','last3','last6'];
+  const OVERDUE_DEFAULT_SORT = { col:'totalBalance', dir:'desc' };
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const HEADERS = {
+    main:    ['📊', 'Dealers Dashboard', 'Billing register & dealer analytics'],
+    credit:  ['💳', 'Credit Billing', 'Invoices, payments & outstanding'],
+    overdue: ['⏰', 'Overdue Payments', 'Already past due — follow up now']
+  };
+  const SORT_FIELDS = {
+    main: [
+      ['name','Business Name','text'], ['region','Region','text'], ['state','State','text'],
+      ['salesPerson','Sales Person','text'], ['activeStatus','Active Status','text'],
+      ['totalAmount','Total Amount','num'], ['lastBilling','Last Billing','date']
+    ],
+    credit: [
+      ['name','Business Name','text'], ['region','Region','text'], ['state','State','text'],
+      ['salesPerson','Sales Person','text'], ['totalBilling','Total Billing','num'],
+      ['discountValue','Discount Value','num'], ['totalBalance','Outstanding Balance','num'],
+      ['latestDueDate','Due Date','date']
+    ]
+  };
+  SORT_FIELDS.overdue = SORT_FIELDS.credit.concat([['maxDays','Days Overdue','num']]);
+
+  /* ================= STATE ================= */
+  let globalData = [], globalCreditData = [], overdueData = [];
+  let currentTab = DEFAULT_TAB, mainAgg = [], currentList = [], openSheetId = null;
+
+  function newState(sel, sort) {
+    return { search:'', from:'', to:'', preset:'', sort: sort || { col:null, dir:'asc' }, sel: sel };
+  }
+  function creditSel() { return { outstanding:new Set(), billingType:new Set(), creditDays:new Set(), salesPerson:new Set() }; }
+  const S = {
+    main:    newState({ dealer:new Set(), state:new Set(), status:new Set(), salesPerson:new Set() }),
+    credit:  newState(creditSel()),
+    overdue: newState(creditSel(), Object.assign({}, OVERDUE_DEFAULT_SORT))
+  };
+
+  const $ = id => document.getElementById(id);
+  function viewOf(tab) { return MAIN_TABS.includes(tab) ? 'main' : tab; }
+  function st() { return S[viewOf(currentTab)]; }
+
+  /* ================= HELPERS ================= */
+  function str(v) { return v == null ? '' : String(v).trim(); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function parseDate(v) {
+    if (v == null || v === '') return null;
+    if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+    const s = String(v).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function startOfDay(d) { const x = new Date(d); x.setHours(0,0,0,0); return x; }
+  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function formatDate(v) {
+    const d = parseDate(v);
+    if (!d || d.getFullYear() === 1970) return '-';
+    return pad(d.getDate()) + '-' + MONTHS[d.getMonth()] + '-' + d.getFullYear();
+  }
+  function fmtMaybeDate(v) {
+    const s = str(v);
+    if (!s) return '-';
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? formatDate(s) : s;
+  }
+  function inr(n) { n = Number(n); if (!isFinite(n)) n = 0; return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+  function inrShort(n) {
+    n = Number(n) || 0; const a = Math.abs(n);
+    if (a >= 1e7) return '₹' + (n / 1e7).toFixed(2) + ' Cr';
+    if (a >= 1e5) return '₹' + (n / 1e5).toFixed(2) + ' L';
+    return inr(n);
+  }
+  function inrCard(n) { return Math.abs(Number(n) || 0) >= 1e7 ? inrShort(n) : inr(n); }
+  function inRange(v, from, to) {
+    if (!from && !to) return true;
+    const d = parseDate(v); if (!d) return false;
+    const x = startOfDay(d);
+    if (from && x < parseDate(from)) return false;
+    if (to && x > parseDate(to)) return false;
+    return true;
+  }
+  function daysOverdue(due) {
+    const d = parseDate(due); if (!d) return 0;
+    const diff = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86400000);
+    return diff > 0 ? diff : 0;
+  }
+  function sevClass(days) { return days >= 30 ? 'sev-high' : days >= 15 ? 'sev-mid' : 'sev-low'; }
+  function initials(name) {
+    const w = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '?';
+    return ((w[0][0] || '') + (w.length > 1 ? w[1][0] : (w[0][1] || ''))).toUpperCase();
+  }
+  function uniqSorted(arr) {
+    return [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+  function pruneSet(set, opts) { [...set].forEach(v => { if (!opts.includes(v)) set.delete(v); }); }
+  function emptyHtml(ic, msg) { return `<div class="empty"><div class="e-ic">${ic}</div>${esc(msg)}</div>`; }
+
+  let toastT;
+  function toast(m) {
+    const t = $('toast'); t.textContent = m; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+  function showLoading(msg, sub) {
+    $('loadingText').textContent = msg || 'Loading...';
+    $('loadingSub').textContent = sub || 'Please wait';
+    $('loadingOverlay').classList.add('show');
+  }
+  function hideLoading() { $('loadingOverlay').classList.remove('show'); }
+
+  /* ================= INIT ================= */
+  window.addEventListener('load', () => { bindUI(); measureAppbar(); loadData(); });
+
+  function bindUI() {
+    $('tabs').addEventListener('click', e => {
+      const b = e.target.closest('.tab'); if (b) switchTab(b.dataset.tab, b);
+    });
+
+    const si = $('searchInput'), clr = $('searchClear');
+    let timer;
+    si.addEventListener('input', () => {
+      clr.classList.toggle('show', !!si.value);
+      clearTimeout(timer);
+      timer = setTimeout(() => { st().search = si.value; refresh(); }, 200);
+    });
+    si.addEventListener('keydown', e => { if (e.key === 'Enter') si.blur(); });
+    clr.addEventListener('click', () => {
+      si.value = ''; st().search = ''; clr.classList.remove('show'); refresh();
+    });
+
+    $('list').addEventListener('click', e => {
+      const c = e.target.closest('.card'); if (!c) return;
+      const d = currentList[Number(c.dataset.i)]; if (!d) return;
+      const v = viewOf(currentTab);
+      if (v === 'main') openMainDetail(d); else openCreditDetail(d, v);
+    });
+
+    const fb = $('filterBody');
+    fb.addEventListener('click', e => {
+      const t = e.target.closest('[data-act]'); if (!t) return;
+      const act = t.dataset.act, s = st();
+      if (act === 'toggle') {
+        const set = s.sel[t.dataset.key], val = t.dataset.val;
+        if (set.has(val)) set.delete(val); else set.add(val);
+      } else if (act === 'clearGroup') {
+        s.sel[t.dataset.key].clear();
+      } else if (act === 'preset') {
+        applyPreset(s, t.dataset.val);
+      } else if (act === 'clearDate') {
+        s.from = ''; s.to = ''; s.preset = '';
+      } else return;
+      e.preventDefault();
+      refresh(); rebuildFilterBody();
+    });
+    fb.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset && t.dataset.act === 'dealerChk') {
+        const set = S.main.sel.dealer;
+        if (t.checked) set.add(t.dataset.val); else set.delete(t.dataset.val);
+        refresh(); rebuildFilterBody();
+      } else if (t.id === 'fFrom' || t.id === 'fTo') {
+        const s = st();
+        s.from = $('fFrom').value; s.to = $('fTo').value; s.preset = '';
+        if (s.from && s.to && s.from > s.to) { const x = s.from; s.from = s.to; s.to = x; }
+        refresh(); rebuildFilterBody();
+      }
+    });
+    fb.addEventListener('input', e => { if (e.target.id === 'dealerSearch') filterDealerList(e.target.value); });
+
+    $('sortBody').addEventListener('click', e => {
+      const it = e.target.closest('.sort-item'); if (!it) return;
+      const v = viewOf(currentTab), s = S[v], col = it.dataset.col;
+      if (!col) s.sort = { col:null, dir:'asc' };
+      else if (s.sort.col === col) s.sort.dir = s.sort.dir === 'asc' ? 'desc' : 'asc';
+      else {
+        const f = SORT_FIELDS[v].find(x => x[0] === col);
+        s.sort = { col: col, dir: f && f[2] === 'text' ? 'asc' : 'desc' };
+      }
+      refresh(); buildSortBody();
+      setTimeout(closeAllSheets, 220);
+    });
+
+    document.querySelectorAll('.sheet').forEach(enableSwipe);
+    window.addEventListener('resize', measureAppbar);
+    window.addEventListener('scroll', () => {
+      $('fabTop').classList.toggle('show', window.scrollY > 400);
+    }, { passive: true });
+  }
+
+  function measureAppbar() {
+    requestAnimationFrame(() => {
+      document.body.style.setProperty('--appbar-h', $('appbar').offsetHeight + 'px');
+    });
+  }
+
+  /* ================= DATA ================= */
+  function loadData() {
+    showLoading('Loading Data...', 'Fetching records, please wait');
+    google.script.run.withSuccessHandler(onDataLoaded).withFailureHandler(onError).getSheetData();
+  }
+  function onError(err) {
+    hideLoading();
+    $('list').innerHTML = emptyHtml('⚠️', 'Error loading data: ' + (err && err.message ? err.message : err));
+  }
+  function onDataLoaded(json) {
+    hideLoading();
+    let p;
+    try { p = JSON.parse(json || '{}'); }
+    catch (e) { $('list').innerHTML = emptyHtml('⚠️', 'Data parse error: ' + e.message); return; }
+    globalData = p.main || [];
+    globalCreditData = p.credit || [];
+    overdueData = globalCreditData.filter(r => str(r[18]).toLowerCase() === 'overdue'); // Column S
+    updateOverdueCount();
+    render();
+    if (p.generatedAt) toast('Data updated: ' + p.generatedAt);
+  }
+  function updateOverdueCount() {
+    const n = new Set(overdueData.map(r => str(r[2])).filter(Boolean)).size;
+    const el = $('overdueCount');
+    el.textContent = n; el.style.display = n ? 'inline-block' : 'none';
+  }
+
+  /* ================= TABS & RENDER ================= */
+  function switchTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    if (btn && btn.scrollIntoView) btn.scrollIntoView({ inline:'center', block:'nearest', behavior:'smooth' });
+    if (viewOf(tab) === 'main') { Object.values(S.main.sel).forEach(x => x.clear()); S.main.search = ''; }
+    render();
+    window.scrollTo({ top: 0 });
+  }
+
+  function render() {
+    const v = viewOf(currentTab), s = st();
+    document.body.classList.toggle('theme-overdue', v === 'overdue');
+    $('pageIcon').textContent = HEADERS[v][0];
+    $('pageTitle').textContent = HEADERS[v][1];
+    $('pageSubtitle').textContent = HEADERS[v][2];
+    const si = $('searchInput');
+    si.value = s.search;
+    si.placeholder = v === 'main' ? 'Search dealer, region, state...' : 'Search dealer, sales person, invoice...';
+    $('searchClear').classList.toggle('show', !!s.search);
+    refresh();
+    measureAppbar();
+  }
+
+  function refresh() {
+    const v = viewOf(currentTab);
+    if (v === 'main') { buildMainAgg(); renderMain(); }
+    else renderCredit(v);
+    updateBadges();
+  }
+
+  function renderStats(items) {
+    const odd = items.length % 2 === 1;
+    $('stats').innerHTML = items.map((it, i) =>
+      `<div class="stat ${it.cls}${odd && i === 0 ? ' wide' : ''}"${it.title ? ` title="${esc(it.title)}"` : ''}>
+        <div class="lbl"><span class="ic">${it.ic}</span>${esc(it.lbl)}</div>
+        <div class="val">${esc(String(it.val))}</div>
+      </div>`).join('');
+  }
+
+  function activeFilterCount() {
+    const s = st(); let c = 0;
+    Object.values(s.sel).forEach(x => { if (x.size) c++; });
+    if (s.from || s.to) c++;
+    return c;
+  }
+  function updateBadges() {
+    const c = activeFilterCount(), s = st();
+    $('filterBadge').textContent = c;
+    $('filterBadge').classList.toggle('show', c > 0);
+    $('sortBadge').classList.toggle('show', !!s.sort.col);
+    $('filterApplyBtn').textContent = `Show ${currentList.length} Result${currentList.length === 1 ? '' : 's'}`;
+  }
+  function setResult(n, noun) {
+    const s = st(), v = viewOf(currentTab);
+    let txt = `<b>${n}</b> ${noun}${n === 1 ? '' : 's'}`;
+    if (s.sort.col) {
+      const f = SORT_FIELDS[v].find(x => x[0] === s.sort.col);
+      if (f) txt += ` • ${esc(f[1])} ${s.sort.dir === 'asc' ? '▲' : '▼'}`;
+    }
+    if (s.from || s.to) txt += ` • ${s.from ? formatDate(s.from) : '…'} → ${s.to ? formatDate(s.to) : '…'}`;
+    $('resultText').innerHTML = txt;
+    $('clearAllBtn').style.display = (activeFilterCount() > 0 || s.search) ? '' : 'none';
+  }
+
+  function applySort(arr, sort, view) {
+    if (!sort.col) return arr.slice();
+    const f = SORT_FIELDS[view].find(x => x[0] === sort.col);
+    if (!f) return arr.slice();
+    const mult = sort.dir === 'asc' ? 1 : -1;
+    return arr.slice().sort((a, b) => {
+      let va = a[f[0]], vb = b[f[0]];
+      if (f[2] === 'text') return String(va || '').toLowerCase().localeCompare(String(vb || '').toLowerCase()) * mult;
+      if (f[2] === 'date') { va = va ? va.getTime() : 0; vb = vb ? vb.getTime() : 0; }
+      else { va = Number(va) || 0; vb = Number(vb) || 0; }
+      return (va - vb) * mult;
+    });
+  }
+
+  /* ================= MAIN DASHBOARD ================= */
+  function buildMainAgg() {
+    const s = S.main, today = new Date();
+    const m3 = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
+    const m6 = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
+    const map = {};
+    globalData.forEach(row => {
+      const name = str(row[1]); if (!name) return;
+      const status = str(row[18]);
+      const rd = parseDate(row[0]);
+      if (currentTab === 'active' && status !== 'Active') return;
+      if (currentTab === 'last3' && !(rd && rd >= m3)) return;
+      if (currentTab === 'last6' && !(rd && rd >= m6)) return;
+      if (!inRange(row[0], s.from, s.to)) return;
+      let d = map[name];
+      if (!d) d = map[name] = {
+        name: name, region: str(row[3]), state: str(row[4]), salesPerson: str(row[5]),
+        activeStatus: status, totalAmount: 0, lastBilling: null, history: []
+      };
+      d.totalAmount += Number(row[14]) || 0;
+      const tb = parseDate(row[19]);
+      if (tb && (!d.lastBilling || tb > d.lastBilling)) d.lastBilling = tb;
+      d.history.push({ date: row[0], product: row[8], partNo: row[16], qty: row[10], value: row[11] });
+    });
+    mainAgg = Object.values(map);
+    const o = mainOptions();
+    pruneSet(s.sel.dealer, o.dealer); pruneSet(s.sel.state, o.state);
+    pruneSet(s.sel.status, o.status); pruneSet(s.sel.salesPerson, o.salesPerson);
+  }
+  function mainOptions() {
+    return {
+      dealer: uniqSorted(mainAgg.map(d => d.name)),
+      state: uniqSorted(mainAgg.map(d => d.state)),
+      status: uniqSorted(mainAgg.map(d => d.activeStatus)),
+      salesPerson: uniqSorted(mainAgg.map(d => d.salesPerson))
+    };
+  }
+  function getMainFiltered() {
+    const s = S.main, q = s.search.trim().toLowerCase();
+    return mainAgg.filter(d => {
+      if (s.sel.dealer.size && !s.sel.dealer.has(d.name)) return false;
+      if (s.sel.state.size && !s.sel.state.has(d.state)) return false;
+      if (s.sel.status.size && !s.sel.status.has(d.activeStatus)) return false;
+      if (s.sel.salesPerson.size && !s.sel.salesPerson.has(d.salesPerson)) return false;
+      if (q) {
+        const hay = (d.name + ' ' + d.region + ' ' + d.state + ' ' + d.salesPerson + ' ' + d.activeStatus).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+  function statusBadge(status) {
+    const s = str(status);
+    if (!s) return '<span class="badge-st st-neutral">-</span>';
+    return `<span class="badge-st ${s.toLowerCase() === 'active' ? 'st-active' : 'st-inactive'}">${esc(s)}</span>`;
+  }
+  function renderMain() {
+    const list = applySort(getMainFiltered(), S.main.sort, 'main');
+    currentList = list;
+    let total = 0, inv = 0, active = 0;
+    list.forEach(d => { total += d.totalAmount; inv += d.history.length; if (d.activeStatus === 'Active') active++; });
+    renderStats([
+      { cls:'s-green',  ic:'💰', lbl:'Total Amount',   val: inr(total) },
+      { cls:'s-blue',   ic:'🏢', lbl:'Total Dealers',  val: list.length },
+      { cls:'s-orange', ic:'🧾', lbl:'Total Invoices', val: inv },
+      { cls:'s-purple', ic:'📈', lbl:'Avg Deal Value', val: inrShort(list.length ? total / list.length : 0), title: inr(list.length ? total / list.length : 0) },
+      { cls:'s-pink',   ic:'✅', lbl:'Active Dealers', val: active }
+    ]);
+    setResult(list.length, 'dealer');
+    if (!list.length) { $('list').innerHTML = emptyHtml('🔍', 'No data found for this criteria.'); return; }
+    $('list').innerHTML = list.map((d, i) => `
+      <div class="card" data-i="${i}">
+        <div class="card-top">
+          <div class="avatar">${esc(initials(d.name))}</div>
+          <div class="card-head">
+            <div class="card-title"><span class="sno">#${i + 1}</span>${esc(d.name)}</div>
+            <div class="card-meta">📍 ${esc(d.region || '-')} • ${esc(d.state || '-')}</div>
+          </div>
+          ${statusBadge(d.activeStatus)}
+        </div>
+        <div class="sp-line">👤 ${esc(d.salesPerson || '-')}</div>
+        <div class="card-foot">
+          <div><div class="k">Total Amount</div><div class="v">${inrCard(d.totalAmount)}</div></div>
+          <div class="right"><div class="k">Last Billing</div><div class="v sm">${d.lastBilling ? formatDate(d.lastBilling) : '-'}</div></div>
+        </div>
+      </div>`).join('');
+  }
+
+  function miniStat(cls, lbl, val) {
+    return `<div class="stat ${cls}"><div class="lbl">${esc(lbl)}</div><div class="val">${esc(String(val))}</div></div>`;
+  }
+
+  function openMainDetail(d) {
+    let val = 0, qty = 0;
+    d.history.forEach(h => { val += Number(h.value) || 0; qty += Number(h.qty) || 0; });
+    const n = d.history.length;
+    $('detailTitle').textContent = d.name;
+    $('detailSub').textContent = [d.region, d.state, d.salesPerson, d.activeStatus].map(x => x || '-').join(' • ');
+    const hist = d.history.slice().sort((a, b) => {
+      const x = parseDate(a.date), y = parseDate(b.date);
+      return (y ? y.getTime() : 0) - (x ? x.getTime() : 0);
+    });
+    $('detailBody').innerHTML =
+      `<div class="d-stats">
+        ${miniStat('s-blue', 'Total Invoices', n)}
+        ${miniStat('s-green', 'Total Value', inr(val))}
+        ${miniStat('s-orange', 'Total Quantity', qty)}
+        ${miniStat('s-purple', 'Avg / Invoice', inr(n ? val / n : 0))}
+      </div>
+      <div class="sec-title">Billing History (${n}) • Latest first</div>` +
+      hist.map(h => `
+        <div class="inv">
+          <div class="inv-top">
+            <div><div class="inv-no">${esc(h.product || '-')}</div><div class="inv-date">📅 ${formatDate(h.date)}</div></div>
+            <div class="inv-amt">${inr(h.value || 0)}</div>
+          </div>
+          <div class="tags">
+            <span class="tag">Segment: ${esc(str(h.partNo) || '-')}</span>
+            <span class="tag">Qty: ${esc(str(h.qty) || '-')}</span>
+          </div>
+        </div>`).join('');
+    $('detailFoot').style.display = 'none';
+    $('detailFoot').innerHTML = '';
+    $('detailBody').scrollTop = 0;
+    openSheet('detailSheet');
+  }
+
+  /* ================= CREDIT BILLING + OVERDUE ================= */
+  function creditSource(view) { return view === 'overdue' ? overdueData : globalCreditData; }
+  function creditOptions(view) {
+    const src = creditSource(view);
+    return {
+      billingType: uniqSorted(src.map(r => str(r[4]))),
+      creditDays: [...new Set(src.map(r => str(r[5])).filter(Boolean))].sort((a, b) => Number(a) - Number(b)),
+      salesPerson: uniqSorted(src.map(r => str(r[13])))
+    };
+  }
+  function buildCreditAgg(view) {
+    const s = S[view], q = s.search.trim().toLowerCase(), map = {};
+    creditSource(view).forEach(row => {
+      const name = str(row[2]); if (!name) return;
+      if (!inRange(row[0], s.from, s.to)) return;
+      if (q && !(name.toLowerCase().includes(q) || str(row[13]).toLowerCase().includes(q) || str(row[1]).toLowerCase().includes(q))) return;
+      if (s.sel.billingType.size && !s.sel.billingType.has(str(row[4]))) return;
+      if (s.sel.creditDays.size && !s.sel.creditDays.has(str(row[5]))) return;
+      if (s.sel.salesPerson.size && !s.sel.salesPerson.has(str(row[13]))) return;
+
+      let d = map[name];
+      if (!d) d = map[name] = {
+        name: name, region: str(row[11]), state: str(row[12]), salesPerson: str(row[13]),
+        totalBilling: 0, discountValue: 0, totalReceived: 0, totalBalance: 0,
+        latestDueDate: null, maxDays: 0, history: []
+      };
+      const bill = Number(row[7]) || 0, dis = Number(row[8]) || 0, rec = Number(row[9]) || 0;
+      let bal = Number(row[10]) || 0; if (bal < 0) bal = 0;
+      d.totalBilling += bill; d.discountValue += dis; d.totalReceived += rec; d.totalBalance += bal;
+      const due = parseDate(row[6]);
+      if (due && (!d.latestDueDate || due > d.latestDueDate)) d.latestDueDate = due;
+      const od = daysOverdue(row[6]);
+      if (view === 'overdue' && od > d.maxDays) d.maxDays = od;
+      d.history.push({
+        date: row[0], invoiceNo: str(row[1]), billingType: str(row[4]), creditDays: str(row[5]),
+        dueDate: row[6], billValue: bill, received: rec, balance: bal,
+        reminderDates: row[14], discountEnd: row[15], daysOverdue: od
+      });
+    });
+    let arr = Object.values(map);
+    if (s.sel.outstanding.size === 1) {
+      arr = s.sel.outstanding.has('has') ? arr.filter(d => d.totalBalance > 0) : arr.filter(d => d.totalBalance === 0);
+    }
+    return arr;
+  }
+
+  function renderCredit(view) {
+    const s = S[view], o = creditOptions(view);
+    pruneSet(s.sel.billingType, o.billingType);
+    pruneSet(s.sel.creditDays, o.creditDays);
+    pruneSet(s.sel.salesPerson, o.salesPerson);
+
+    const list = applySort(buildCreditAgg(view), s.sort, view);
+    currentList = list;
+    const isOd = view === 'overdue';
+    let billed = 0, rec = 0, bal = 0, inv = 0;
+    list.forEach(d => { billed += d.totalBilling; rec += d.totalReceived; bal += d.totalBalance; inv += d.history.length; });
+
+    if (isOd) {
+      renderStats([
+        { cls:'s-red',    ic:'🚨', lbl:'Total Overdue Balance', val: inr(bal) },
+        { cls:'s-blue',   ic:'💰', lbl:'Total Billed',     val: inrShort(billed), title: inr(billed) },
+        { cls:'s-green',  ic:'✅', lbl:'Received',         val: inrShort(rec),    title: inr(rec) },
+        { cls:'s-orange', ic:'🧾', lbl:'Overdue Invoices', val: inv },
+        { cls:'s-dark',   ic:'🏢', lbl:'Overdue Dealers',  val: list.length }
+      ]);
+    } else {
+      renderStats([
+        { cls:'s-blue',   ic:'💰', lbl:'Total Billed',    val: inrShort(billed), title: inr(billed) },
+        { cls:'s-green',  ic:'✅', lbl:'Amount Received', val: inrShort(rec),    title: inr(rec) },
+        { cls:'s-pink',   ic:'⚠️', lbl:'Outstanding',     val: inrShort(bal),    title: inr(bal) },
+        { cls:'s-purple', ic:'🧾', lbl:'Total Invoices',  val: inv }
+      ]);
+    }
+    setResult(list.length, isOd ? 'overdue dealer' : 'dealer');
+
+    if (!list.length) {
+      $('list').innerHTML = isOd ? emptyHtml('🎉', 'No overdue records for the selected filters.')
+                                 : emptyHtml('🔍', 'No records found for the selected filters.');
+      return;
+    }
+    $('list').innerHTML = list.map((d, i) => {
+      const sev = isOd ? sevClass(d.maxDays) : '';
+      let badge;
+      if (isOd) badge = `<span class="badge-st ${sev}">🔥 ${d.maxDays} day${d.maxDays === 1 ? '' : 's'}</span>`;
+      else badge = d.totalBalance > 0 ? `<span class="badge-st st-due">Due ${inrShort(d.totalBalance)}</span>`
+                                      : `<span class="badge-st st-paid">Paid</span>`;
+      return `
+        <div class="card ${sev}" data-i="${i}">
+          <div class="card-top">
+            <div class="avatar">${esc(initials(d.name))}</div>
+            <div class="card-head">
+              <div class="card-title"><span class="sno">#${i + 1}</span>${esc(d.name)}</div>
+              <div class="card-meta">📍 ${esc(d.region || '-')} • ${esc(d.state || '-')}</div>
+            </div>
+            ${badge}
+          </div>
+          <div class="sp-line">👤 ${esc(d.salesPerson || '-')}</div>
+          <div class="metrics">
+            <div class="metric"><div class="k">Billing</div><div class="v">${inrCard(d.totalBilling)}</div></div>
+            <div class="metric"><div class="k">Discount</div><div class="v">${inrCard(d.discountValue)}</div></div>
+            <div class="metric bal"><div class="k">${isOd ? 'Overdue' : 'Outstanding'}</div><div class="v">${inrCard(d.totalBalance)}</div></div>
+          </div>
+          <div class="card-foot">
+            <div><div class="k">Due Date</div><div class="v sm">${d.latestDueDate ? formatDate(d.latestDueDate) : '-'}</div></div>
+            <div class="right"><div class="k">Invoices</div><div class="v sm">${d.history.length}</div></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function openCreditDetail(d, view) {
+    const isOd = view === 'overdue';
+    $('detailTitle').textContent = d.name;
+    let sub = [d.region || '-', d.state || '-', 'Sales Person: ' + (d.salesPerson || '-')].join(' • ');
+    if (isOd && d.maxDays > 0) sub += ` • Oldest: ${d.maxDays} days overdue`;
+    $('detailSub').textContent = sub;
+
+    const hist = d.history.slice().sort((a, b) => {
+      if (isOd) return b.daysOverdue - a.daysOverdue;
+      const x = parseDate(a.date), y = parseDate(b.date);
+      return (y ? y.getTime() : 0) - (x ? x.getTime() : 0);
+    });
+
+    $('detailBody').innerHTML =
+      `<div class="d-stats">
+        ${miniStat('s-blue', 'Total Billed', inr(d.totalBilling))}
+        ${miniStat('s-green', 'Total Received', inr(d.totalReceived))}
+        ${miniStat(isOd ? 's-red' : 's-pink', isOd ? 'Total Overdue' : 'Outstanding', inr(d.totalBalance))}
+        ${miniStat('s-purple', 'Total Invoices', d.history.length)}
+      </div>
+      <div class="sec-title">Invoices (${hist.length}) • ${isOd ? 'Most overdue first' : 'Latest first'}</div>` +
+      hist.map(h => {
+        const meta = [formatDate(h.date), h.billingType, h.creditDays ? h.creditDays + ' days credit' : ''].filter(Boolean).map(esc).join(' • ');
+        return `
+        <div class="inv">
+          <div class="inv-top">
+            <div style="min-width:0"><div class="inv-no">🧾 ${esc(h.invoiceNo || '-')}</div><div class="inv-date">📅 ${meta}</div></div>
+            <div class="inv-amt" style="color:${h.balance > 0 ? '#c62828' : '#13703f'}">${inr(h.balance)}<div class="k" style="text-align:right">Balance</div></div>
+          </div>
+          <div class="inv-grid">
+            <div><div class="k">Bill Value</div><div class="v">${inr(h.billValue)}</div></div>
+            <div><div class="k">Received</div><div class="v" style="color:#1d8a80">${inr(h.received)}</div></div>
+            <div><div class="k">Due Date</div><div class="v">${formatDate(h.dueDate)}</div></div>
+          </div>
+          <div class="tags">
+            ${isOd && h.daysOverdue > 0 ? `<span class="tag red">🔥 ${h.daysOverdue} days overdue</span>` : ''}
+            <span class="tag">🔔 Reminder: ${esc(fmtMaybeDate(h.reminderDates))}</span>
+            <span class="tag">🏷️ Discount End: ${esc(fmtMaybeDate(h.discountEnd))}</span>
+          </div>
+        </div>`;
+      }).join('');
+
+    const foot = $('detailFoot');
+    if (isOd) {
+      foot.innerHTML = `<a class="btn btn-wa" href="https://wa.me/?text=${encodeURIComponent(buildReminder(d, hist))}" target="_blank" rel="noopener">💬 Send WhatsApp Reminder</a>`;
+      foot.style.display = 'flex';
+    } else {
+      foot.innerHTML = ''; foot.style.display = 'none';
+    }
+    $('detailBody').scrollTop = 0;
+    openSheet('detailSheet');
+  }
+
+  function buildReminder(d, hist) {
+    const MAX = 15;
+    const lines = hist.slice(0, MAX).map((h, i) =>
+      `${i + 1}. Inv ${h.invoiceNo || '-'} dt ${formatDate(h.date)} | Due ${formatDate(h.dueDate)} | Bal ${inr(h.balance)}` +
+      (h.daysOverdue > 0 ? ` (${h.daysOverdue} days overdue)` : ''));
+    if (hist.length > MAX) lines.push(`...and ${hist.length - MAX} more invoice(s)`);
+    return `Dear Sir/Madam,\nGreetings from ${COMPANY_NAME}.\n\n` +
+      `This is a gentle reminder that the following invoice(s) for *${d.name}* are overdue:\n\n` +
+      lines.join('\n') +
+      `\n\n*Total Overdue: ${inr(d.totalBalance)}*\n\n` +
+      `Kindly arrange the payment at the earliest. Please ignore this message if payment has already been made.\n\nThank you.`;
+  }
+
+  /* ================= FILTER SHEET ================= */
+  function openFilterSheet() { buildFilterBody(); openSheet('filterSheet'); }
+
+  function buildFilterBody() {
+    const v = viewOf(currentTab), s = S[v];
+    $('filterSub').textContent = v === 'main' ? 'Dealers dashboard' : (v === 'overdue' ? 'Overdue page' : 'Credit billing page');
+    let h = dateGroupHtml(s);
+    if (v === 'main') {
+      const o = mainOptions();
+      h += dealerGroupHtml(o.dealer, s.sel.dealer);
+      h += chipGroupHtml('🗺️ State', 'state', o.state.map(x => [x, x]), s.sel.state);
+      h += chipGroupHtml('✅ Active Status', 'status', o.status.map(x => [x, x]), s.sel.status);
+      h += chipGroupHtml('👤 Sales Person', 'salesPerson', o.salesPerson.map(x => [x, x]), s.sel.salesPerson);
+    } else {
+      const o = creditOptions(v);
+      h += chipGroupHtml('⚠️ Outstanding Status', 'outstanding', [['has', 'Outstanding'], ['no', 'Paid']], s.sel.outstanding);
+      h += chipGroupHtml('🧾 Billing Type', 'billingType', o.billingType.map(x => [x, x]), s.sel.billingType);
+      h += chipGroupHtml('⏳ Credit Days', 'creditDays', o.creditDays.map(x => [x, x + ' Days']), s.sel.creditDays);
+      h += chipGroupHtml('👤 Sales Person', 'salesPerson', o.salesPerson.map(x => [x, x]), s.sel.salesPerson);
+    }
+    $('filterBody').innerHTML = h;
+  }
+
+  function rebuildFilterBody() {
+    if (openSheetId !== 'filterSheet') return;
+    const body = $('filterBody'), top = body.scrollTop;
+    const ds = $('dealerSearch'), dsv = ds ? ds.value : '';
+    const dl = $('dealerList'), dlt = dl ? dl.scrollTop : 0;
+    buildFilterBody();
+    body.scrollTop = top;
+    const ds2 = $('dealerSearch');
+    if (ds2 && dsv) { ds2.value = dsv; filterDealerList(dsv); }
+    const dl2 = $('dealerList'); if (dl2) dl2.scrollTop = dlt;
+  }
+
+  function dateGroupHtml(s) {
+    const presets = [['thisMonth', 'This Month'], ['lastMonth', 'Last Month'], ['last30', 'Last 30 Days'], ['thisFY', 'This FY'], ['lastFY', 'Last FY']];
+    return `<div class="f-group">
+      <div class="f-label"><span>📅 Billing Date Range</span>${(s.from || s.to) ? '<button class="link-btn" data-act="clearDate">Clear</button>' : ''}</div>
+      <div class="chips">${presets.map(p => `<button class="chip ${s.preset === p[0] ? 'on' : ''}" data-act="preset" data-val="${p[0]}">${p[1]}</button>`).join('')}</div>
+      <div class="date-row">
+        <div><label for="fFrom">From</label><input type="date" id="fFrom" value="${esc(s.from)}"></div>
+        <div><label for="fTo">To</label><input type="date" id="fTo" value="${esc(s.to)}"></div>
+      </div>
+    </div>`;
+  }
+
+  function chipGroupHtml(label, key, items, set) {
+    if (!items.length) return '';
+    return `<div class="f-group">
+      <div class="f-label"><span>${label}</span>${set.size ? `<button class="link-btn" data-act="clearGroup" data-key="${key}">Clear (${set.size})</button>` : ''}</div>
+      <div class="chips">${items.map(([val, lab]) =>
+        `<button class="chip ${set.has(val) ? 'on' : ''}" data-act="toggle" data-key="${key}" data-val="${esc(val)}">${esc(lab)}</button>`).join('')}</div>
+    </div>`;
+  }
+
+  function dealerGroupHtml(names, set) {
+    const items = names.map(n =>
+      `<label class="check-item" data-name="${esc(n.toLowerCase())}">
+        <input type="checkbox" data-act="dealerChk" data-val="${esc(n)}" ${set.has(n) ? 'checked' : ''}><span>${esc(n)}</span>
+      </label>`).join('');
+    return `<div class="f-group">
+      <div class="f-label"><span>🏢 Dealers</span>${set.size ? `<button class="link-btn" data-act="clearGroup" data-key="dealer">Clear (${set.size})</button>` : ''}</div>
+      <input class="dealer-search" id="dealerSearch" placeholder="Search dealer in list..." autocomplete="off">
+      <div class="check-list" id="dealerList">${items || '<div class="check-item">No dealers</div>'}</div>
+    </div>`;
+  }
+
+  function filterDealerList(q) {
+    q = String(q || '').trim().toLowerCase();
+    document.querySelectorAll('#dealerList .check-item').forEach(el => {
+      const n = el.dataset.name || '';
+      el.style.display = (!q || n.includes(q)) ? '' : 'none';
+    });
+  }
+
+  function applyPreset(s, p) {
+    if (s.preset === p) { s.from = ''; s.to = ''; s.preset = ''; return; }
+    const t = new Date();
+    let f, to = new Date(t);
+    const fyStart = t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1;
+    if (p === 'thisMonth') f = new Date(t.getFullYear(), t.getMonth(), 1);
+    else if (p === 'lastMonth') { f = new Date(t.getFullYear(), t.getMonth() - 1, 1); to = new Date(t.getFullYear(), t.getMonth(), 0); }
+    else if (p === 'last30') { f = new Date(t); f.setDate(f.getDate() - 29); }
+    else if (p === 'thisFY') { f = new Date(fyStart, 3, 1); to = new Date(fyStart + 1, 2, 31); }
+    else if (p === 'lastFY') { f = new Date(fyStart - 1, 3, 1); to = new Date(fyStart, 2, 31); }
+    else return;
+    s.from = toISO(f); s.to = toISO(to); s.preset = p;
+  }
+
+  function resetFilters() {
+    const v = viewOf(currentTab), s = S[v];
+    s.search = ''; s.from = ''; s.to = ''; s.preset = '';
+    Object.values(s.sel).forEach(x => x.clear());
+    s.sort = v === 'overdue' ? Object.assign({}, OVERDUE_DEFAULT_SORT) : { col:null, dir:'asc' };
+    $('searchInput').value = '';
+    $('searchClear').classList.remove('show');
+    refresh();
+    rebuildFilterBody();
+  }
+
+  /* ================= SORT SHEET ================= */
+  function openSortSheet() { buildSortBody(); openSheet('sortSheet'); }
+  function dirLabel(type, dir) {
+    if (type === 'text') return dir === 'asc' ? 'A → Z ▲' : 'Z → A ▼';
+    if (type === 'date') return dir === 'asc' ? 'Oldest first ▲' : 'Newest first ▼';
+    return dir === 'asc' ? 'Low → High ▲' : 'High → Low ▼';
+  }
+  function buildSortBody() {
+    const v = viewOf(currentTab), s = S[v];
+    let h = `<div class="sort-item ${!s.sort.col ? 'on' : ''}" data-col=""><span>Default order</span><span class="dir">${!s.sort.col ? '✓' : ''}</span></div>`;
+    h += SORT_FIELDS[v].map(f => {
+      const on = s.sort.col === f[0];
+      return `<div class="sort-item ${on ? 'on' : ''}" data-col="${f[0]}"><span>${esc(f[1])}</span><span class="dir">${on ? dirLabel(f[2], s.sort.dir) : ''}</span></div>`;
+    }).join('');
+    $('sortBody').innerHTML = h;
+  }
+
+  /* ================= SHEETS ================= */
+  function openSheet(id) {
+    document.querySelectorAll('.sheet.show').forEach(x => x.classList.remove('show'));
+    $(id).classList.add('show');
+    $('backdrop').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    openSheetId = id;
+  }
+  function closeAllSheets() {
+    document.querySelectorAll('.sheet.show').forEach(x => x.classList.remove('show'));
+    $('backdrop').classList.remove('show');
+    document.body.style.overflow = '';
+    openSheetId = null;
+  }
+  function enableSwipe(sheet) {
+    const grab = sheet.querySelector('.sheet-grab'); if (!grab) return;
+    let y0 = null, dy = 0;
+    grab.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; dy = 0; sheet.style.transition = 'none'; }, { passive: true });
+    grab.addEventListener('touchmove', e => {
+      if (y0 == null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      sheet.style.transform = `translateY(${dy}px)`;
+    }, { passive: true });
+    grab.addEventListener('touchend', () => {
+      sheet.style.transition = ''; sheet.style.transform = '';
+      if (dy > 90) closeAllSheets();
+      y0 = null; dy = 0;
+    });
+  }
+
+  /* ================= CSV EXPORT ================= */
+  function dateStamp() {
+    const d = new Date();
+    return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+  }
+  function csvCell(val) {
+    let s = val == null ? '' : String(val);
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function downloadCSV(filename, rows) {
+    const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 800);
+  }
+  function exportCSV() {
+    const v = viewOf(currentTab), data = currentList;
+    if (!data.length) { toast('No data to export for current filters.'); return; }
+    let rows;
+    if (v === 'main') {
+      rows = [['#', 'Business Name', 'Region', 'State', 'Sales Person', 'Active Status', 'Total Amount', 'Last Billing']];
+      data.forEach((d, i) => rows.push([i + 1, d.name, d.region, d.state, d.salesPerson, d.activeStatus,
+        (Number(d.totalAmount) || 0).toFixed(2), d.lastBilling ? formatDate(d.lastBilling) : '']));
+    } else {
+      const head = ['#', 'Business Name', 'Region', 'State', 'Sales Person', 'Total Billing', 'Discount Value', 'Outstanding Balance', 'Due Date'];
+      if (v === 'overdue') head.push('Max Days Overdue');
+      rows = [head];
+      data.forEach((d, i) => {
+        const r = [i + 1, d.name, d.region, d.state, d.salesPerson,
+          d.totalBilling.toFixed(2), d.discountValue.toFixed(2), d.totalBalance.toFixed(2),
+          d.latestDueDate ? formatDate(d.latestDueDate) : ''];
+        if (v === 'overdue') r.push(d.maxDays);
+        rows.push(r);
+      });
+    }
+    const tagMap = { active:'Active_Dealers', all:'All_Dealers', last3:'Last_3_Months', last6:'Last_6_Months', credit:'Credit_Billing', overdue:'Overdue' };
+    downloadCSV((v === 'main' ? 'Dealers_' : '') + tagMap[currentTab] + '_' + dateStamp() + '.csv', rows);
+  }
+</script>
+</body>
+</html>
