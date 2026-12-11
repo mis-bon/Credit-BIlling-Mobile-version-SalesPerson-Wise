@@ -583,7 +583,6 @@ interface DetailSheetProps {
   creditDealer: CreditDealer | null;
   hotLead: HotLead | null;
   leadsHeaders: string[];
-  leadsMeta: {ssId?: string; gid?: number};
   onClose: () => void;
 }
 
@@ -594,7 +593,6 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
   creditDealer,
   hotLead,
   leadsHeaders,
-  leadsMeta,
   onClose,
 }) => {
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -774,7 +772,7 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
   } else if (view === 'leads' && hotLead) {
     title = hotLead.business || hotLead.id || 'Lead';
     const d = hlDigits(hotLead.mobile);
-    mobile = d ? `+${d}` : hotLead.mobile;
+    mobile = d || hotLead.mobile;
     const subParts = [
       hotLead.id,
       [hotLead.city, hotLead.state].filter(Boolean).join(', '),
@@ -782,17 +780,12 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
     ].filter(Boolean);
     sub = subParts.join(' • ');
 
-    const sheetUrl =
-      leadsMeta.ssId && hotLead.sheetRow
-        ? `https://docs.google.com/spreadsheets/d/${leadsMeta.ssId}/edit#gid=${leadsMeta.gid ?? 0}&range=A${hotLead.sheetRow}`
-        : '';
-
     content = (
       <>
-        {(d || hlIsUrl(hotLead.card) || hlIsUrl(hotLead.markLink) || sheetUrl) && (
+        {(d || hlIsUrl(hotLead.card) || hlIsUrl(hotLead.markLink)) && (
           <div className="lead-actions">
             {d && (
-              <a className="lead-action-btn" href={`tel:+${d}`}>
+              <a className="lead-action-btn" href={`tel:${d}`}>
                 📞 Call
               </a>
             )}
@@ -804,11 +797,6 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
             {hlIsUrl(hotLead.markLink) && (
               <a className="lead-action-btn" href={hotLead.markLink} target="_blank" rel="noopener noreferrer">
                 ✎ Mark Status
-              </a>
-            )}
-            {sheetUrl && (
-              <a className="lead-action-btn" href={sheetUrl} target="_blank" rel="noopener noreferrer">
-                📄 Open in Sheet
               </a>
             )}
           </div>

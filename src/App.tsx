@@ -37,6 +37,8 @@ import {
   getMainOptions,
   hlAgo,
   hlBadgeClass,
+  hlDigits,
+  hlIsUrl,
   inr,
   inrCard,
   inrShort,
@@ -108,7 +110,6 @@ export default function App() {
   const [globalCreditData, setGlobalCreditData] = useState<SheetRow[]>([]);
   const [leadsRows, setLeadsRows] = useState<SheetRow[]>([]);
   const [leadsHeaders, setLeadsHeaders] = useState<string[]>([]);
-  const [leadsMeta, setLeadsMeta] = useState<{ssId?: string; gid?: number}>({});
 
   const [currentTab, setCurrentTab] = useState<TabKey>(DEFAULT_TAB);
   const [loading, setLoading] = useState(true);
@@ -311,7 +312,6 @@ export default function App() {
 
         setLeadsHeaders(payload.headers || []);
         setLeadsRows(payload.rows || []);
-        setLeadsMeta({ssId: payload.ssId, gid: payload.gid});
         if (notify && payload.generatedAt) {
           showToast(`Hot Leads updated: ${payload.generatedAt}`);
         }
@@ -1058,7 +1058,7 @@ export default function App() {
               leadsList.map((l, i) => {
                 const lt = l.latest;
                 const dateTxt = l.dateObj ? formatDate(l.dateObj) : str(l.raw[1]) || '-';
-                const loc = [l.city, l.state].filter(Boolean).join(' • ') || '-';
+                const firstPhone = hlDigits(l.mobile);
                 return (
                   <div
                     key={`${l.sheetRow}-${l.id}-${i}`}
@@ -1073,32 +1073,72 @@ export default function App() {
                       <div className="card-head">
                         <div className="card-title">{l.business || l.id || '-'}</div>
                         {l.person && l.person !== 'NA' && <div className="card-meta">{`🧑 ${l.person}`}</div>}
-                        <div className="card-meta hl-id-txt num">{`${l.id || '-'} • 📅 ${dateTxt}`}</div>
-                        <div className="card-meta">{`📍 ${loc}`}</div>
-                        {l.mobile && <div className="card-meta num">{`📞 ${l.mobile}`}</div>}
+                        {l.mobile && <div className="card-meta hl-top-mobile num">{`📞 ${l.mobile}`}</div>}
                       </div>
-                      <span className={`lead-status ${hlBadgeClass(l.latestStatus)}`}>{l.latestStatus}</span>
+                      {firstPhone && (
+                        <a
+                          className="hl-call-btn"
+                          href={`tel:${firstPhone}`}
+                          onClick={e => e.stopPropagation()}
+                        >
+                          📞 Call Now
+                        </a>
+                      )}
                     </div>
 
-                    <div className="hl-chips-row">
-                      <span className="sp-line">{`👤 ${l.salesPerson || '-'}`}</span>
-                      {l.sc && <span className="hl-sc-pill">{`🎯 ${l.sc}`}</span>}
-                      <span className="hl-fu-pill">{`💬 ${l.history.length} F/U`}</span>
+                    <div className="hl-card-rows">
+                      <div className="hl-card-row hl-id-txt num">{`🆔 ${l.id || '-'}`}</div>
+                      <div className="hl-card-row num">{`📅 ${dateTxt}`}</div>
+                      {l.city && <div className="hl-card-row">{`📍 ${l.city}`}</div>}
+                      {l.state && <div className="hl-card-row">{`🗺️ ${l.state}`}</div>}
+                      {!l.city && !l.state && <div className="hl-card-row">📍 -</div>}
+                    </div>
+
+                    <div className="hl-sp-actions-row">
+                      <div className="sp-line">{`👤 ${l.salesPerson || '-'}`}</div>
+                      {hlIsUrl(l.card) && (
+                        <a
+                          className="hl-inline-btn"
+                          href={l.card}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={e => e.stopPropagation()}
+                        >
+                          🪪 Visiting Card
+                        </a>
+                      )}
+                      {hlIsUrl(l.markLink) && (
+                        <a
+                          className="hl-inline-btn hl-inline-btn-mark"
+                          href={l.markLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={e => e.stopPropagation()}
+                        >
+                          ✎ Mark Status
+                        </a>
+                      )}
                     </div>
 
                     <div className="hl-latest-box">
                       {lt ? (
                         <>
-                          <div className="hl-ll-head">
-                            <span className="hl-ll-date">
-                              {`🕒 ${lt.when || 'Earlier note'}`}
-                              {lt.dt ? ` (${hlAgo(lt.dt)})` : ''}
-                            </span>
+                          <div className="hl-ll-date">
+                            {`🕒 ${lt.when || 'Earlier note'}`}
+                            {lt.dt ? ` (${hlAgo(lt.dt)})` : ''}
+                          </div>
+                          <div className="hl-ll-status">
+                            <span className={`lead-status ${hlBadgeClass(l.latestStatus)}`}>{l.latestStatus}</span>
                           </div>
                           {lt.remarks.length > 0 && <div className="hl-ll-remark">{lt.remarks.join('\n')}</div>}
                         </>
                       ) : (
-                        <div className="hl-ll-date">No follow-up recorded yet</div>
+                        <>
+                          <div className="hl-ll-date">No follow-up recorded yet</div>
+                          <div className="hl-ll-status">
+                            <span className={`lead-status ${hlBadgeClass(l.latestStatus)}`}>{l.latestStatus}</span>
+                          </div>
+                        </>
                       )}
                     </div>
                   </div>
@@ -1221,7 +1261,6 @@ export default function App() {
         creditDealer={selectedCreditDealer}
         hotLead={selectedLead}
         leadsHeaders={leadsHeaders}
-        leadsMeta={leadsMeta}
         onClose={() => setOpenSheet(null)}
       />
 

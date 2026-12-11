@@ -599,8 +599,10 @@ export function hlIsUrl(v: CellValue): boolean {
 }
 
 export function hlDigits(m: CellValue): string {
-  let d = String(m || '').replace(/\D/g, '');
-  if (d.length === 10) d = '91' + d;
+  const first = String(m || '').split('/')[0];
+  let d = first.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   return d.length >= 10 ? d : '';
 }
 
