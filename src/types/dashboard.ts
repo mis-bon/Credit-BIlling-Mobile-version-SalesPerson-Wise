@@ -1,8 +1,8 @@
 export type CellValue = string | number | null | undefined;
 export type SheetRow = CellValue[];
 
-export type TabKey = 'overdue' | 'credit' | 'active' | 'all' | 'last3' | 'last6';
-export type ViewKey = 'main' | 'credit' | 'overdue';
+export type TabKey = 'overdue' | 'credit' | 'leads' | 'active' | 'all' | 'last3' | 'last6';
+export type ViewKey = 'main' | 'credit' | 'overdue' | 'leads';
 export type SortDir = 'asc' | 'desc';
 export type SortFieldType = 'text' | 'num' | 'date';
 
@@ -29,6 +29,13 @@ export interface CreditSelection {
   billingType: Set<string>;
   creditDays: Set<string>;
   salesPerson: Set<string>;
+}
+
+export interface LeadSelection {
+  state: Set<string>;
+  salesPerson: Set<string>;
+  sc: Set<string>;
+  status: Set<string>;
 }
 
 export interface ViewState<T> {
@@ -95,3 +102,51 @@ export interface SheetDataResponse {
   credit: SheetRow[];
   generatedAt?: string;
 }
+
+export type LeadBucket = 'interested' | 'noresp' | 'notint' | 'dealer' | 'followup' | 'other' | 'none';
+
+export interface LeadHistoryEntry {
+  dt: Date | null;
+  when: string;
+  status: string;
+  remarks: string[];
+  idx: number;
+}
+
+export interface HotLead {
+  i: number;
+  raw: SheetRow;
+  sheetRow: number;
+  id: string;
+  dateObj: Date | null;
+  dateTs: number;
+  business: string;
+  person: string;
+  mobile: string;
+  city: string;
+  state: string;
+  cityState: string;
+  card: string;
+  sc: string;
+  scRemark: string;
+  salesPerson: string;
+  spMobile: string;
+  markLink: string;
+  history: LeadHistoryEntry[];
+  latest: LeadHistoryEntry | null;
+  latestTs: number;
+  fuCount: number;
+  latestStatus: string;
+  bucket: LeadBucket;
+  hay: string;
+  digits: string;
+}
+
+export interface HotLeadsResponse {
+  headers: string[];
+  rows: SheetRow[];
+  ssId?: string;
+  gid?: number;
+  generatedAt?: string;
+}
+

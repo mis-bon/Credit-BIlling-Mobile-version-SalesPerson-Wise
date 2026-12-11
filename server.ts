@@ -11,6 +11,12 @@ const MAIN_GID = '1515063395'; // Sales Register From_2023
 const CREDIT_GID = '806769477'; // Credit_System
 const MAIN_COLS = 20;
 const CREDIT_COLS = 19;
+
+const HOT_LEADS_SS_ID = '1ylabmqWpF-6NKUdHO8DzUiviE88fvylJt4W6N6M_jUE';
+const HOT_LEADS_SHEET = 'Master';
+const HOT_LEADS_GID = 0;
+const HOT_LEADS_COLS = 15; // A:O
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 type CellValue = string | number;
@@ -146,6 +152,55 @@ async function fetchSheetCsv(
   return out;
 }
 
+async function fetchHotLeadsCsv() {
+  const url = `https://docs.google.com/spreadsheets/d/${HOT_LEADS_SS_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(HOT_LEADS_SHEET)}`;
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'text/csv,text/plain,*/*',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch Hot Leads sheet (${response.status})`);
+  }
+
+  const csvText = await response.text();
+  if (csvText.trimStart().startsWith('<')) {
+    throw new Error('Hot Leads sheet is not publicly readable');
+  }
+
+  const parsed = parseCSV(csvText);
+  const headerRow = parsed[0] || [];
+  const headers: string[] = [];
+  for (let c = 0; c < HOT_LEADS_COLS; c++) {
+    headers.push((headerRow[c] || '').trim());
+  }
+
+  const rows: CellValue[][] = [];
+  for (let i = 1; i < parsed.length; i++) {
+    const rawRow = parsed[i];
+    if (!rawRow || rawRow.length === 0) continue;
+    const idVal = rawRow[0] == null ? '' : rawRow[0].trim();
+    const bizVal = rawRow[2] == null ? '' : rawRow[2].trim();
+    if (!idVal && !bizVal) continue;
+
+    const r: CellValue[] = [];
+    for (let c = 0; c < HOT_LEADS_COLS; c++) {
+      const val = rawRow[c] == null ? '' : rawRow[c];
+      r.push(c === 1 ? normalizeSheetDate(val) : val);
+    }
+    r.push(i + 1); // index 15 = 1-based sheet row number
+    rows.push(r);
+  }
+
+  return {
+    headers,
+    rows,
+    ssId: HOT_LEADS_SS_ID,
+    gid: HOT_LEADS_GID,
+  };
+}
+
 function formatGeneratedAt(): string {
   const now = new Date();
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -198,6 +253,21 @@ async function startServer() {
     }
   });
 
+  app.get('/api/hot-leads', async (_req, res) => {
+    try {
+      const payload = await fetchHotLeadsCsv();
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        ...payload,
+        generatedAt: formatGeneratedAt(),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Error fetching hot leads data:', message);
+      res.status(500).json({error: message});
+    }
+  });
+
   if (!isProd) {
     const vite = await createViteServer({
       server: {middlewareMode: true},
@@ -207,7 +277,7 @@ async function startServer() {
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

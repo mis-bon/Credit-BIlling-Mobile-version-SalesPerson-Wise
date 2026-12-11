@@ -1,0 +1,2442 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #eef2f7 0%, #dfe7f1 100%);
+      margin: 0; padding: 20px; min-height: 100vh;
+      transition: background 0.3s;
+    }
+    .container {
+      max-width: 1500px; margin: auto;
+      background: #fff; padding: 25px;
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+    }
+    h2 {
+      text-align: center; margin: 0 0 8px;
+      background: linear-gradient(90deg, #4b6cb7, #182848);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      font-size: 28px; letter-spacing: 0.5px;
+    }
+    .subtitle { text-align:center; color:#777; margin-bottom: 20px; font-size: 14px; }
+
+    .tabs {
+      display: flex; justify-content: center; gap: 8px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: #f1f4f9; border: none;
+      padding: 11px 22px; font-size: 14px;
+      cursor: pointer; font-weight: 600;
+      color: #555; border-radius: 25px;
+      transition: all 0.3s; letter-spacing: 0.3px;
+    }
+    .tab-btn:hover { background: #e0e7f3; transform: translateY(-1px); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #4b6cb7, #182848);
+      color: #fff;
+      box-shadow: 0 6px 15px rgba(75,108,183,0.35);
+    }
+
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 14px;
+      padding: 20px 22px; margin: 25px 0 22px;
+      background: linear-gradient(135deg, #f6f9ff 0%, #eef3fb 100%);
+      border: 1px solid #dce6f5;
+      border-radius: 14px;
+      align-items: center;
+      position: relative;
+      box-shadow: 0 4px 14px rgba(75,108,183,0.08);
+      overflow: visible;
+    }
+    .filter-bar::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 22px; right: 22px;
+      height: 3px; border-radius: 0 0 6px 6px;
+      background: linear-gradient(90deg, #4b6cb7, #36A2EB, #4BC0C0, #9966FF);
+      opacity: 0.85;
+    }
+    .filter-label {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 700;
+      color: #4b6cb7;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-right: 4px;
+    }
+    .filter-label .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: linear-gradient(135deg, #4b6cb7, #36A2EB);
+      box-shadow: 0 0 0 4px rgba(75,108,183,0.15);
+    }
+
+    .search-wrap {
+      position: relative; flex: 1 1 260px; min-width: 220px;
+    }
+    .search-wrap input {
+      width: 100%; padding: 11px 38px 11px 40px;
+      border: 1px solid #d5dde8; border-radius: 10px;
+      font-size: 14px; outline: none; background: #fff;
+      transition: all 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03) inset;
+    }
+    .search-wrap input:focus {
+      border-color: #4b6cb7;
+      box-shadow: 0 0 0 3px rgba(75,108,183,0.15);
+    }
+    .search-icon {
+      position: absolute; left: 13px; top: 50%;
+      transform: translateY(-50%); color: #8b9bb4;
+      font-size: 14px; pointer-events: none;
+    }
+    .search-clear {
+      position: absolute; right: 8px; top: 50%;
+      transform: translateY(-50%);
+      background: #e5eaf2; color: #555;
+      border: none; border-radius: 50%;
+      width: 22px; height: 22px; cursor: pointer;
+      font-size: 14px; line-height: 1; display: none;
+      align-items: center; justify-content: center;
+      transition: 0.2s;
+    }
+    .search-clear:hover { background: #c22c4b; color: #fff; }
+    .search-clear.visible { display: flex; }
+
+    .ms-wrap { position: relative; min-width: 190px; }
+    .ms-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; width: 100%;
+      padding: 11px 14px; background: #fff;
+      border: 1px solid #d5dde8; border-radius: 10px;
+      font-size: 14px; font-weight: 600; color: #333;
+      cursor: pointer; text-align: left;
+      transition: all 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .ms-btn:hover { border-color: #4b6cb7; }
+    .ms-btn.open {
+      border-color: #4b6cb7;
+      box-shadow: 0 0 0 3px rgba(75,108,183,0.15);
+    }
+    .ms-btn .caret {
+      font-size: 10px; color: #8b9bb4;
+      transition: transform 0.2s;
+    }
+    .ms-btn.open .caret { transform: rotate(180deg); }
+    .ms-panel {
+      display: none;
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+      background: #fff; border: 1px solid #e1e7f0;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.15);
+      max-height: 260px; overflow-y: auto;
+      z-index: 50; padding: 6px;
+    }
+    .ms-panel.open { display: block; }
+    .ms-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 6px;
+      font-size: 13.5px; color: #333;
+      cursor: pointer; user-select: none;
+      transition: background 0.15s;
+    }
+    .ms-item:hover { background: #eef3fb; }
+    .ms-item input[type="checkbox"] {
+      width: 16px; height: 16px; cursor: pointer;
+      accent-color: #4b6cb7;
+    }
+    .ms-actions {
+      display: flex; justify-content: space-between;
+      padding: 6px 10px 8px; border-bottom: 1px solid #eef2f7;
+      margin-bottom: 4px;
+    }
+    .ms-actions button {
+      background: none; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 600; color: #4b6cb7;
+      padding: 4px 6px; border-radius: 4px;
+    }
+    .ms-actions button:hover { background: #eef3fb; }
+
+    .date-range-wrap {
+      position: relative;
+      flex: 1 1 260px;
+      min-width: 240px;
+    }
+    .date-range-wrap input {
+      width: 100%;
+      padding: 11px 14px 11px 40px;
+      border: 1px solid #d5dde8;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+      outline: none;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .date-range-wrap input:focus {
+      border-color: #4b6cb7;
+      box-shadow: 0 0 0 3px rgba(75,108,183,0.15);
+    }
+    .date-range-wrap .cal-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #8b9bb4;
+      font-size: 15px;
+      pointer-events: none;
+    }
+
+    .btn-reset {
+      padding: 11px 20px;
+      background: #434343;
+      color: #fff; border: none; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      transition: all 0.2s; white-space: nowrap;
+      letter-spacing: 0.3px;
+      box-shadow: 0 4px 12px rgba(67, 67, 67, 0.25);
+    }
+    .btn-reset:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(67, 67, 67, 0.4); }
+
+    .btn-export {
+      padding: 11px 20px;
+      background: linear-gradient(135deg, #218d8d, #16794b);
+      color: #fff; border: none; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      transition: all 0.2s; white-space: nowrap;
+      letter-spacing: 0.3px;
+      box-shadow: 0 4px 12px rgba(22, 121, 75, 0.25);
+    }
+    .btn-export:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(22, 121, 75, 0.45); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px; margin-bottom: 25px;
+    }
+    .stat-card {
+      display: flex; align-items: center; gap: 14px;
+      padding: 18px 20px; border-radius: 12px;
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      transition: transform 0.25s;
+    }
+    .stat-card:hover { transform: translateY(-3px); }
+    .stat-card.blue   { background: linear-gradient(135deg, #36A2EB, #1e6ba8); }
+    .stat-card.green  { background: linear-gradient(135deg, #4BC0C0, #218d8d); }
+    .stat-card.orange { background: linear-gradient(135deg, #FF9F40, #c96b0a); }
+    .stat-card.purple { background: linear-gradient(135deg, #9966FF, #5a2fcc); }
+    .stat-card.pink   { background: linear-gradient(135deg, #FF6384, #c22c4b); }
+    .stat-icon { font-size: 26px; background: rgba(255,255,255,0.22); padding: 10px; border-radius: 10px; }
+    .stat-info { display:flex; flex-direction: column; }
+    .stat-label { font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.6px; }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 5px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eef1f7; font-size: 14px; }
+    th {
+      background: linear-gradient(135deg, #4b6cb7, #182848);
+      color: white; position: sticky; top: 0;
+      font-size: 13px; letter-spacing: 0.4px;
+    }
+    tbody tr:nth-child(even) { background: #f8fafd; }
+    tr:hover { background: #eaf1fb; }
+
+    th.sortable { cursor: pointer; user-select: none; white-space: nowrap; transition: background 0.2s; }
+    th.sortable:hover { background: linear-gradient(135deg, #5a7cc7, #2a3d6b); }
+    th.sortable .sort-icon {
+      display: inline-block; margin-left: 6px; font-size: 11px;
+      opacity: 0.55; transition: opacity 0.2s, color 0.2s; vertical-align: middle;
+    }
+    th.sortable:hover .sort-icon { opacity: 0.9; }
+    th.sortable.sorted { background: linear-gradient(135deg, #3a5ba0, #122040); }
+    th.sortable.sorted .sort-icon { opacity: 1; color: #ffd54f; font-size: 12px; }
+
+    .status-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 20px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.3px;
+    }
+    .status-active   { background: #d4f5e0; color: #16794b; }
+    .status-inactive { background: #fbe0e4; color: #b3203c; }
+    .status-neutral  { background: #e7ecf4; color: #495b73; }
+
+    .btn-history {
+      background: #1155cc; color: white; border: none;
+      padding: 7px 14px; border-radius: 6px;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: 0.25s;
+    }
+    .btn-history:hover {
+      background: #0d47a1; transform: translateY(-1px);
+      box-shadow: 0 5px 12px rgba(17,85,204,0.4);
+    }
+
+    .modal {
+      display: none; position: fixed; z-index: 1000;
+      left: 0; top: 0; width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.55);
+      backdrop-filter: blur(3px);
+    }
+    .modal-content {
+      background-color: #fff; margin: 4% auto; padding: 25px;
+      border-radius: 14px; width: 90%; max-width: 1200px;
+      max-height: 88vh; overflow-y: auto; position: relative;
+      box-shadow: 0 15px 50px rgba(0,0,0,0.35);
+      animation: slideDown 0.3s ease;
+    }
+    @keyframes slideDown { from { opacity:0; transform: translateY(-30px); } to { opacity:1; transform: translateY(0); } }
+    .close {
+      position: absolute; top: 12px; right: 18px;
+      color: #aaa; font-size: 30px; font-weight: bold;
+      cursor: pointer; line-height: 1;
+    }
+    .close:hover { color: #c22c4b; }
+    #modalTitle, #creditModalTitle, #leadModalTitle {
+      margin: 0 0 5px; font-size: 22px;
+      background: linear-gradient(90deg, #4b6cb7, #182848);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .modal-sub { color: #777; font-size: 13px; margin-bottom: 18px; }
+
+    .modal-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .modal-stat { padding: 14px 16px; border-radius: 10px; color:#fff; box-shadow: 0 5px 15px rgba(0,0,0,0.12); }
+    .modal-stat .lbl { font-size: 11px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px; }
+    .modal-stat .val { font-size: 20px; font-weight: 700; margin-top: 3px; }
+    .ms-blue   { background: linear-gradient(135deg,#36A2EB,#1e6ba8); }
+    .ms-green  { background: linear-gradient(135deg,#4BC0C0,#218d8d); }
+    .ms-orange { background: linear-gradient(135deg,#FF9F40,#c96b0a); }
+    .ms-purple { background: linear-gradient(135deg,#9966FF,#5a2fcc); }
+    .ms-pink   { background: linear-gradient(135deg,#FF6384,#c22c4b); }
+
+    #loader, #creditLoader { text-align: center; font-size: 16px; color: #4b6cb7; display: none; margin: 30px; font-weight:600; }
+
+    #loadingOverlay {
+      display: none; position: fixed; z-index: 2000;
+      left: 0; top: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(5px);
+      align-items: center; justify-content: center;
+      cursor: wait;
+    }
+    #loadingOverlay.show { display: flex; }
+    #loadingOverlay .loading-box {
+      background: #fff; padding: 34px 48px; border-radius: 16px;
+      text-align: center; box-shadow: 0 25px 70px rgba(0,0,0,0.4);
+      animation: slideDown 0.3s ease; min-width: 240px;
+    }
+    #loadingOverlay .loading-spinner {
+      width: 52px; height: 52px;
+      border: 5px solid #e0e7f3;
+      border-top-color: #4b6cb7; border-right-color: #36A2EB;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    #loadingOverlay .loading-text { font-size: 15px; font-weight: 700; color: #4b6cb7; letter-spacing: 0.4px; }
+    #loadingOverlay .loading-sub { font-size: 12px; color: #8b9bb4; margin-top: 6px; letter-spacing: 0.2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-row td { text-align: center; color: #999; padding: 30px; font-style: italic; }
+    .last-billing { font-weight: 600; color: #1e6ba8; white-space: nowrap; }
+    .col-sno { width: 55px; text-align: center; font-weight: 700; color: #4b6cb7; }
+    th.col-sno { color: #fff; }
+
+    .back-to-top {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(24px);
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 22px 10px 12px; border-radius: 40px;
+      background: linear-gradient(135deg, #4b6cb7 0%, #182848 100%);
+      color: #fff; border: 1px solid rgba(255,255,255,0.15);
+      font-size: 13px; font-weight: 700; letter-spacing: 0.6px;
+      text-transform: uppercase; cursor: pointer;
+      box-shadow: 0 10px 26px rgba(24, 40, 72, 0.45);
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.35s ease, visibility 0.35s ease, transform 0.35s ease, box-shadow 0.35s ease;
+      z-index: 950; overflow: hidden;
+    }
+    .back-to-top::before {
+      content: ''; position: absolute; top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.25), transparent);
+      transition: left 0.6s ease;
+    }
+    .back-to-top:hover::before { left: 100%; }
+    .back-to-top.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+    .back-to-top:hover { transform: translateX(-50%) translateY(-4px); box-shadow: 0 16px 34px rgba(24, 40, 72, 0.6); }
+    .back-to-top .btt-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg, #36A2EB, #4b6cb7);
+      box-shadow: 0 4px 10px rgba(54, 162, 235, 0.5), inset 0 0 0 1px rgba(255,255,255,0.25);
+      animation: bounceArrow 1.6s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .back-to-top .btt-icon svg { display: block; width: 16px; height: 16px; }
+    @keyframes bounceArrow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    .back-to-top .btt-text { white-space: nowrap; }
+
+    /* ============ FLATPICKR THEME ============ */
+    .flatpickr-calendar {
+      background: #ffffff !important; border: 1px solid #dce6f5 !important;
+      border-radius: 18px !important;
+      box-shadow: 0 24px 60px rgba(24, 40, 72, 0.24), 0 8px 22px rgba(75, 108, 183, 0.14) !important;
+      padding: 0 0 10px 0 !important;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+      width: 344px !important; overflow: hidden !important;
+    }
+    .flatpickr-calendar.arrowTop::before, .flatpickr-calendar.arrowTop::after { border-bottom-color: #4b6cb7 !important; }
+    .flatpickr-calendar.arrowBottom::before, .flatpickr-calendar.arrowBottom::after { border-top-color: #182848 !important; }
+    .flatpickr-months {
+      background: linear-gradient(135deg, #4b6cb7 0%, #182848 100%) !important;
+      padding: 14px 14px !important; display: flex !important;
+      align-items: center !important; justify-content: space-between !important;
+      border-radius: 0 !important; margin: 0 !important;
+      position: relative !important; min-height: 58px !important;
+    }
+    .flatpickr-months .flatpickr-month {
+      background: transparent !important; color: #fff !important;
+      height: auto !important; padding: 0 !important; flex: 1 !important;
+    }
+    .flatpickr-current-month {
+      font-size: 15px !important; font-weight: 700 !important; color: #fff !important;
+      padding: 0 !important; height: auto !important; position: static !important;
+      left: auto !important; width: 100% !important; display: flex !important;
+      align-items: center !important; justify-content: center !important;
+      gap: 6px !important; transform: none !important;
+    }
+    .flatpickr-current-month .flatpickr-monthDropdown-months {
+      background: rgba(255,255,255,0.14) !important; color: #fff !important;
+      font-weight: 700 !important; border-radius: 8px !important;
+      padding: 6px 10px !important; border: 1px solid rgba(255,255,255,0.22) !important;
+      cursor: pointer !important; font-size: 14px !important;
+      appearance: none !important; -webkit-appearance: none !important;
+      letter-spacing: 0.3px !important; font-family: inherit !important;
+    }
+    .flatpickr-current-month .flatpickr-monthDropdown-months:hover { background: rgba(255,255,255,0.26) !important; }
+    .flatpickr-current-month .flatpickr-monthDropdown-months option { background: #fff !important; color: #333 !important; padding: 8px !important; }
+    .flatpickr-current-month .numInputWrapper { width: 80px !important; display: inline-block !important; }
+    .flatpickr-current-month input.cur-year {
+      background: rgba(255,255,255,0.14) !important; color: #fff !important;
+      font-weight: 700 !important; border: 1px solid rgba(255,255,255,0.22) !important;
+      border-radius: 8px !important; padding: 6px 8px !important;
+      font-size: 14px !important; width: 80px !important;
+      text-align: center !important; font-family: inherit !important;
+    }
+    .flatpickr-current-month input.cur-year:hover { background: rgba(255,255,255,0.26) !important; }
+    .flatpickr-current-month .numInputWrapper span.arrowUp::after { border-bottom-color: #fff !important; }
+    .flatpickr-current-month .numInputWrapper span.arrowDown::after { border-top-color: #fff !important; }
+    .flatpickr-current-month .numInputWrapper span:hover { background: rgba(255,255,255,0.25) !important; }
+    .flatpickr-months .flatpickr-prev-month, .flatpickr-months .flatpickr-next-month {
+      fill: #fff !important; color: #fff !important; position: static !important;
+      top: auto !important; padding: 8px !important; border-radius: 50% !important;
+      transition: all 0.22s ease !important; width: 34px !important; height: 34px !important;
+      display: flex !important; align-items: center !important; justify-content: center !important;
+      flex-shrink: 0 !important;
+    }
+    .flatpickr-months .flatpickr-prev-month:hover, .flatpickr-months .flatpickr-next-month:hover {
+      background: rgba(255,255,255,0.22) !important; transform: scale(1.12) !important;
+    }
+    .flatpickr-months .flatpickr-prev-month svg, .flatpickr-months .flatpickr-next-month svg {
+      fill: #fff !important; stroke: #fff !important; width: 14px !important; height: 14px !important;
+    }
+    .flatpickr-weekdays {
+      background: #f6f9ff !important; padding: 11px 10px !important;
+      margin: 0 !important; border-bottom: 1px solid #e8eef8 !important;
+    }
+    span.flatpickr-weekday {
+      color: #4b6cb7 !important; font-weight: 800 !important; font-size: 11px !important;
+      text-transform: uppercase !important; letter-spacing: 0.6px !important;
+    }
+    .flatpickr-innerContainer { padding: 10px 10px 4px 10px !important; }
+    .flatpickr-days { width: 324px !important; }
+    .dayContainer { width: 324px !important; min-width: 324px !important; max-width: 324px !important; padding: 0 !important; }
+    .flatpickr-day {
+      color: #2c3e50 !important; font-weight: 600 !important; border-radius: 10px !important;
+      border: 2px solid transparent !important; transition: all 0.18s ease !important;
+      font-size: 13px !important; height: 40px !important; line-height: 36px !important;
+      max-width: 42px !important; margin: 2px !important;
+    }
+    .flatpickr-day:hover, .flatpickr-day:focus {
+      background: #eef3fb !important; border-color: #b8caea !important; color: #4b6cb7 !important;
+    }
+    .flatpickr-day.today { border-color: #36A2EB !important; color: #1e6ba8 !important; font-weight: 800 !important; background: #eef7ff !important; }
+    .flatpickr-day.today:hover { background: #36A2EB !important; color: #fff !important; border-color: #36A2EB !important; }
+    .flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange {
+      background: linear-gradient(135deg, #4b6cb7, #182848) !important;
+      border-color: transparent !important; color: #fff !important;
+      box-shadow: 0 6px 16px rgba(75,108,183,0.5) !important; font-weight: 800 !important;
+    }
+    .flatpickr-day.inRange {
+      background: linear-gradient(135deg, #dbe7ff 0%, #c7d9f7 100%) !important;
+      border-color: transparent !important; color: #1e3a78 !important;
+      border-radius: 0 !important; box-shadow: none !important;
+    }
+    .flatpickr-day.startRange { border-radius: 10px 0 0 10px !important; }
+    .flatpickr-day.endRange { border-radius: 0 10px 10px 0 !important; }
+    .flatpickr-day.startRange.endRange { border-radius: 10px !important; }
+    .flatpickr-day.prevMonthDay, .flatpickr-day.nextMonthDay { color: #c3ccdb !important; font-weight: 500 !important; }
+    .flatpickr-day.flatpickr-disabled { color: #d5dbe5 !important; cursor: not-allowed !important; }
+    .flatpickr-day:focus { outline: none !important; }
+
+    /* ============ HOT INCOMING LEADS ============ */
+    /* Full-width page only when Leads tab is open */
+    body.hl-wide .container { max-width: none; }
+
+    .hl-table-wrap { overflow-x: auto; width: 100%; }
+
+    /* Fixed layout so widths are controlled by <colgroup> */
+    #hlTable { table-layout: fixed; }
+    #hlTable th {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding-right: 16px;
+    }
+    #hlTable td { vertical-align: top; overflow: hidden; overflow-wrap: anywhere; }
+    #hlTable td.col-sno { width: auto; }
+
+    /* Clip long values with ... */
+    .hl-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hl-id { font-weight: 600; color: #4b6cb7; cursor: default; }
+
+    /* Wrap long values onto next line */
+    .hl-wrap { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+
+    /* Column resize handle */
+    .col-resizer {
+      position: absolute; top: 0; right: 0;
+      width: 8px; height: 100%;
+      cursor: col-resize; z-index: 3;
+      border-right: 2px solid rgba(255,255,255,0.18);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .col-resizer:hover { background: rgba(255,255,255,0.25); border-right-color: #ffd54f; }
+    body.hl-resizing, body.hl-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+    .sub-txt { font-size: 12px; color: #8b9bb4; margin-top: 3px; }
+
+    .lead-status { display:inline-block; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:700; white-space:nowrap; letter-spacing:0.3px; }
+    .ls-green  { background:#d4f5e0; color:#16794b; }
+    .ls-orange { background:#ffedd5; color:#c2410c; }
+    .ls-red    { background:#fbe0e4; color:#b3203c; }
+    .ls-blue   { background:#dbeafe; color:#1e40af; }
+    .ls-purple { background:#ede4ff; color:#5a2fcc; }
+    .ls-grey   { background:#e7ecf4; color:#495b73; }
+
+    .ll-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .ll-date { font-size:11.5px; color:#8b9bb4; font-weight:600; }
+    .ll-remark {
+      font-size:12.5px; color:#444; margin-top:5px; line-height:1.4; white-space:pre-line;
+      display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    }
+    .fu-count { display:inline-block; min-width:28px; text-align:center; padding:3px 8px; border-radius:12px; background:#eef3fb; color:#4b6cb7; font-weight:700; font-size:12px; }
+    .phone-link { color:#1e6ba8; text-decoration:none; font-weight:600; white-space:normal; overflow-wrap:anywhere; }
+    .phone-link:hover { text-decoration: underline; }
+
+    .btn-refresh {
+      padding:11px 20px; background:linear-gradient(135deg,#4b6cb7,#182848); color:#fff;
+      border:none; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer;
+      white-space:nowrap; box-shadow:0 4px 12px rgba(75,108,183,0.3); transition:all 0.2s;
+    }
+    .btn-refresh:hover { transform: translateY(-1px); }
+
+    .btn-widths {
+      padding:11px 16px; background:#fff; color:#4b6cb7;
+      border:1px solid #c9d6ee; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer;
+      white-space:nowrap; transition:all 0.2s;
+    }
+    .btn-widths:hover { background:#eef3fb; border-color:#4b6cb7; }
+
+    .modal-actions { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+    .btn-link { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; background:#eef3fb; color:#4b6cb7; text-decoration:none; font-weight:700; font-size:13px; border:1px solid #dce6f5; transition:0.2s; }
+    .btn-link:hover { background:#4b6cb7; color:#fff; }
+
+    .lead-info-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:22px; }
+    .lead-info { background:#f8fafd; border:1px solid #eef1f7; border-radius:8px; padding:9px 12px; }
+    .lead-info .k { font-size:11px; color:#8b9bb4; text-transform:uppercase; letter-spacing:0.5px; font-weight:700; }
+    .lead-info .v { font-size:13.5px; color:#222; margin-top:3px; word-break:break-word; white-space:pre-line; }
+
+    .tl-title { margin:0 0 12px; color:#182848; font-size:16px; }
+    .timeline { position:relative; padding-left:28px; }
+    .timeline::before { content:''; position:absolute; left:10px; top:6px; bottom:6px; width:2px; background:#dce6f5; }
+    .tl-item { position:relative; background:#f8fafd; border:1px solid #e8eef8; border-radius:10px; padding:10px 14px; margin-bottom:12px; }
+    .tl-item::before { content:''; position:absolute; left:-23px; top:14px; width:12px; height:12px; border-radius:50%; background:#4b6cb7; box-shadow:0 0 0 3px #fff, 0 0 0 5px #dce6f5; }
+    .tl-item.tl-latest { border-color:#9fb6e6; background:#f2f6ff; }
+    .tl-item.tl-latest::before { background:#16794b; }
+    .tl-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .tl-date { font-size:12.5px; font-weight:700; color:#4b6cb7; }
+    .tl-ago { font-weight:600; color:#8b9bb4; margin-left:6px; }
+    .tl-remark { margin-top:6px; font-size:13.5px; color:#333; line-height:1.5; white-space:pre-line; }
+    .tl-empty { color:#999; font-style:italic; padding:10px 0; }
+
+    /* Small toast for "widths saved" */
+    .hl-toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 3000;
+      background: #182848; color: #fff;
+      padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.3);
+      opacity: 0; transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+    }
+    .hl-toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- ============ FULL-SCREEN LOADING OVERLAY ============ -->
+<div id="loadingOverlay" onclick="return false;" onmousedown="event.stopPropagation(); event.preventDefault();">
+  <div class="loading-box">
+    <div class="loading-spinner"></div>
+    <div class="loading-text" id="loadingText">Loading Data...</div>
+    <div class="loading-sub" id="loadingSub">Please wait, this may take a moment</div>
+  </div>
+</div>
+
+<div class="container">
+  <div id="mainTitleContainer">
+    <h2 id="pageTitle">📊 Billing Register & Dealers Dashboard</h2>
+    <div class="subtitle" id="pageSubtitle">Real-time billing analytics at a glance</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('active', event)">Active Dealers</button>
+    <button class="tab-btn" onclick="switchTab('all', event)">All Dealers</button>
+    <button class="tab-btn" onclick="switchTab('last3', event)">Last 3 Months</button>
+    <button class="tab-btn" onclick="switchTab('last6', event)">Last 6 Months</button>
+    <button class="tab-btn" onclick="switchTab('credit', event)">Credit Policy</button>
+    <button class="tab-btn" onclick="switchTab('leads', event)">🔥 Hot Incoming Leads</button>
+  </div>
+
+  <!-- ===== MAIN DASHBOARD CONTAINER ===== -->
+  <div id="mainDashboardContainer">
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card blue">
+        <div class="stat-icon">🏢</div>
+        <div class="stat-info"><div class="stat-label">Total Dealers</div><div class="stat-value" id="statDealers">0</div></div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">💰</div>
+        <div class="stat-info"><div class="stat-label">Total Amount</div><div class="stat-value" id="statAmount">₹0</div></div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">🧾</div>
+        <div class="stat-info"><div class="stat-label">Total Invoices</div><div class="stat-value" id="statInvoices">0</div></div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-icon">📈</div>
+        <div class="stat-info"><div class="stat-label">Avg Deal Value</div><div class="stat-value" id="statAvg">₹0</div></div>
+      </div>
+      <div class="stat-card pink">
+        <div class="stat-icon">✅</div>
+        <div class="stat-info"><div class="stat-label">Active Dealers</div><div class="stat-value" id="statActive">0</div></div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-label"><span class="dot"></span> Filter</div>
+
+      <div class="date-range-wrap">
+        <span class="cal-icon">📅</span>
+        <input type="text" id="mainDateRange" placeholder="Select billing date range..." />
+      </div>
+
+      <div class="ms-wrap" id="dealerMsWrap">
+        <button class="ms-btn" id="dealerMsBtn" onclick="toggleMs('dealer', event)">
+          <span id="dealerMsLabel">Dealers (All)</span><span class="caret">▼</span>
+        </button>
+        <div class="ms-panel" id="dealerMsPanel">
+          <div class="ms-actions"><button onclick="selectAllMs('dealer', true)">Select All</button><button onclick="selectAllMs('dealer', false)">Clear</button></div>
+          <div id="dealerMsList"></div>
+        </div>
+      </div>
+
+      <div class="ms-wrap" id="stateMsWrap">
+        <button class="ms-btn" id="stateMsBtn" onclick="toggleMs('state', event)">
+          <span id="stateMsLabel">State (All)</span><span class="caret">▼</span>
+        </button>
+        <div class="ms-panel" id="stateMsPanel">
+          <div class="ms-actions"><button onclick="selectAllMs('state', true)">Select All</button><button onclick="selectAllMs('state', false)">Clear</button></div>
+          <div id="stateMsList"></div>
+        </div>
+      </div>
+
+      <div class="ms-wrap" id="statusMsWrap">
+        <button class="ms-btn" id="statusMsBtn" onclick="toggleMs('status', event)">
+          <span id="statusMsLabel">Active Status (All)</span><span class="caret">▼</span>
+        </button>
+        <div class="ms-panel" id="statusMsPanel">
+          <div class="ms-actions"><button onclick="selectAllMs('status', true)">Select All</button><button onclick="selectAllMs('status', false)">Clear</button></div>
+          <div id="statusMsList"></div>
+        </div>
+      </div>
+
+      <div class="ms-wrap" id="salesPersonMsWrap">
+        <button class="ms-btn" id="salesPersonMsBtn" onclick="toggleMs('salesPerson', event)">
+          <span id="salesPersonMsLabel">Sales Person (All)</span><span class="caret">▼</span>
+        </button>
+        <div class="ms-panel" id="salesPersonMsPanel">
+          <div class="ms-actions"><button onclick="selectAllMs('salesPerson', true)">Select All</button><button onclick="selectAllMs('salesPerson', false)">Clear</button></div>
+          <div id="salesPersonMsList"></div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search dealers, region, state..." oninput="onSearchInput()" />
+        <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear">✕</button>
+      </div>
+
+      <button class="btn-reset" onclick="resetFilters()">⟲ Reset</button>
+      <button class="btn-export" onclick="exportMainCSV()" title="Export current table data to CSV">⬆ Export CSV</button>
+    </div>
+
+    <div id="loader">Loading Data...</div>
+
+    <table id="dataTable">
+      <thead>
+        <tr>
+          <th class="col-sno">#</th>
+          <th class="sortable" data-sort-col="1" onclick="onMainSort(this)">Business Name<span class="sort-icon">⇅</span></th>
+          <th class="sortable" data-sort-col="2" onclick="onMainSort(this)">Region<span class="sort-icon">⇅</span></th>
+          <th class="sortable" data-sort-col="3" onclick="onMainSort(this)">State<span class="sort-icon">⇅</span></th>
+          <th class="sortable" data-sort-col="4" onclick="onMainSort(this)">Sales Person<span class="sort-icon">⇅</span></th>
+          <th class="sortable" data-sort-col="5" onclick="onMainSort(this)">Active Status<span class="sort-icon">⇅</span></th>
+          <th class="sortable" data-sort-col="6" onclick="onMainSort(this)">Total Amount<span class="sort-icon">⇅</span></th>
+          <th class="sortable" data-sort-col="7" onclick="onMainSort(this)">Last Billing<span class="sort-icon">⇅</span></th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- ===== CREDIT POLICY DASHBOARD CONTAINER ===== -->
+  <div id="creditPolicyContainer" style="display: none;">
+    <div id="creditLoader">Loading Credit Data...</div>
+
+    <div id="creditContentWrapper" style="display: none;">
+      <div class="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-icon">💰</div>
+          <div class="stat-info"><div class="stat-label">Total Billed Value</div><div class="stat-value" id="creditStatBilled">₹0</div></div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-icon">✅</div>
+          <div class="stat-info"><div class="stat-label">Total Amount Received</div><div class="stat-value" id="creditStatReceived">₹0</div></div>
+        </div>
+        <div class="stat-card pink">
+          <div class="stat-icon">⚠️</div>
+          <div class="stat-info"><div class="stat-label">Total Outstanding Balance</div><div class="stat-value" id="creditStatBalance">₹0</div></div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-icon">🧾</div>
+          <div class="stat-info"><div class="stat-label">Total Invoices</div><div class="stat-value" id="creditStatInvoices">0</div></div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-label"><span class="dot"></span> Filter</div>
+
+        <div class="date-range-wrap">
+          <span class="cal-icon">📅</span>
+          <input type="text" id="creditDateRange" placeholder="Select billing date range..." />
+        </div>
+
+        <div class="ms-wrap" id="creditOutstandingMsWrap">
+          <button class="ms-btn" id="creditOutstandingMsBtn" onclick="toggleCreditMs('outstanding', event)">
+            <span id="creditOutstandingMsLabel">All Outstanding Status</span><span class="caret">▼</span>
+          </button>
+          <div class="ms-panel" id="creditOutstandingMsPanel">
+            <div class="ms-actions">
+              <button onclick="selectAllCreditMs('outstanding', true)">Select All</button>
+              <button onclick="selectAllCreditMs('outstanding', false)">Clear</button>
+            </div>
+            <div id="creditOutstandingMsList"></div>
+          </div>
+        </div>
+
+        <div class="ms-wrap" id="creditBillingTypeMsWrap">
+          <button class="ms-btn" id="creditBillingTypeMsBtn" onclick="toggleCreditMs('billingType', event)">
+            <span id="creditBillingTypeMsLabel">All Billing Types</span><span class="caret">▼</span>
+          </button>
+          <div class="ms-panel" id="creditBillingTypeMsPanel">
+            <div class="ms-actions">
+              <button onclick="selectAllCreditMs('billingType', true)">Select All</button>
+              <button onclick="selectAllCreditMs('billingType', false)">Clear</button>
+            </div>
+            <div id="creditBillingTypeMsList"></div>
+          </div>
+        </div>
+
+        <div class="ms-wrap" id="creditCreditDaysMsWrap">
+          <button class="ms-btn" id="creditCreditDaysMsBtn" onclick="toggleCreditMs('creditDays', event)">
+            <span id="creditCreditDaysMsLabel">All Credit Days</span><span class="caret">▼</span>
+          </button>
+          <div class="ms-panel" id="creditCreditDaysMsPanel">
+            <div class="ms-actions">
+              <button onclick="selectAllCreditMs('creditDays', true)">Select All</button>
+              <button onclick="selectAllCreditMs('creditDays', false)">Clear</button>
+            </div>
+            <div id="creditCreditDaysMsList"></div>
+          </div>
+        </div>
+
+        <div class="ms-wrap" id="creditSalesPersonMsWrap">
+          <button class="ms-btn" id="creditSalesPersonMsBtn" onclick="toggleCreditMs('salesPerson', event)">
+            <span id="creditSalesPersonMsLabel">All Sales Persons</span><span class="caret">▼</span>
+          </button>
+          <div class="ms-panel" id="creditSalesPersonMsPanel">
+            <div class="ms-actions">
+              <button onclick="selectAllCreditMs('salesPerson', true)">Select All</button>
+              <button onclick="selectAllCreditMs('salesPerson', false)">Clear</button>
+            </div>
+            <div id="creditSalesPersonMsList"></div>
+          </div>
+        </div>
+
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="creditSearch" placeholder="Search Business Name, Sales Person, Invoice No..." oninput="applyCreditFilters()">
+          <button class="search-clear" id="creditSearchClear" onclick="clearCreditSearch()" title="Clear">✕</button>
+        </div>
+
+        <button class="btn-reset" onclick="resetCreditFilters()">⟲ Reset</button>
+        <button class="btn-export" onclick="exportCreditCSV()" title="Export current table data to CSV">⬆ Export CSV</button>
+      </div>
+
+      <table id="creditTable">
+        <thead>
+          <tr>
+            <th class="col-sno">#</th>
+            <th class="sortable" data-sort-col="1" onclick="onCreditSort(this)">Business Name<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="2" onclick="onCreditSort(this)">Region<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="3" onclick="onCreditSort(this)">State<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="4" onclick="onCreditSort(this)">Sales Person<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="5" onclick="onCreditSort(this)">Total Billing<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="6" onclick="onCreditSort(this)">Discount Value<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="7" onclick="onCreditSort(this)">Outstanding Balance<span class="sort-icon">⇅</span></th>
+            <th class="sortable" data-sort-col="8" onclick="onCreditSort(this)">Due Date<span class="sort-icon">⇅</span></th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="creditTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== HOT INCOMING LEADS CONTAINER ===== -->
+  <div id="leadsContainer" style="display:none;">
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-info"><div class="stat-label">Total Leads</div><div class="stat-value" id="hlStatTotal">0</div></div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">✅</div>
+        <div class="stat-info"><div class="stat-label">Interested</div><div class="stat-value" id="hlStatInterested">0</div></div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">📵</div>
+        <div class="stat-info"><div class="stat-label">Not Responding</div><div class="stat-value" id="hlStatNoResp">0</div></div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-icon">⏰</div>
+        <div class="stat-info"><div class="stat-label">No Update 7+ Days</div><div class="stat-value" id="hlStatStale">0</div></div>
+      </div>
+      <div class="stat-card pink">
+        <div class="stat-icon">🆕</div>
+        <div class="stat-info"><div class="stat-label">No Follow-up Yet</div><div class="stat-value" id="hlStatNone">0</div></div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-label"><span class="dot"></span> Filter</div>
+      <div class="date-range-wrap">
+        <span class="cal-icon">📅</span>
+        <input type="text" id="hlDateRange" placeholder="Select lead date range..." />
+      </div>
+      <div id="hlMsHolder" style="display:contents;"></div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="hlSearch" placeholder="Search business, mobile, city, remarks..." oninput="applyLeadFilters()" />
+        <button class="search-clear" id="hlSearchClear" onclick="clearLeadSearch()" title="Clear">✕</button>
+      </div>
+      <button class="btn-reset" onclick="resetLeadFilters()">⟲ Reset</button>
+      <button class="btn-widths" onclick="hlResetColWidths()" title="Reset column widths to default for everyone">↔ Reset Widths</button>
+      <button class="btn-refresh" onclick="loadHotLeads()" title="Reload latest data from sheet">↻ Refresh</button>
+      <button class="btn-export" onclick="exportLeadsCSV()" title="Export current table data to CSV">⬆ Export CSV</button>
+    </div>
+
+    <div class="hl-table-wrap" id="hlTableWrap">
+      <table id="hlTable">
+        <colgroup id="hlColgroup">
+          <col data-key="sno">
+          <col data-key="id">
+          <col data-key="date">
+          <col data-key="business">
+          <col data-key="mobile">
+          <col data-key="city">
+          <col data-key="sp">
+          <col data-key="sc">
+          <col data-key="latest">
+          <col data-key="fu">
+          <col data-key="action">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="col-sno">#<span class="col-resizer" data-key="sno" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="1" onclick="onLeadSort(this)">Prospect ID<span class="sort-icon">⇅</span><span class="col-resizer" data-key="id" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="2" onclick="onLeadSort(this)">Date<span class="sort-icon">⇅</span><span class="col-resizer" data-key="date" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="3" onclick="onLeadSort(this)">Business / Person<span class="sort-icon">⇅</span><span class="col-resizer" data-key="business" title="Drag to resize, double-click to reset"></span></th>
+            <th>Mobile<span class="col-resizer" data-key="mobile" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="4" onclick="onLeadSort(this)">City / State<span class="sort-icon">⇅</span><span class="col-resizer" data-key="city" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="5" onclick="onLeadSort(this)">Sales Person<span class="sort-icon">⇅</span><span class="col-resizer" data-key="sp" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="6" onclick="onLeadSort(this)">SC<span class="sort-icon">⇅</span><span class="col-resizer" data-key="sc" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="7" onclick="onLeadSort(this)">Latest Update<span class="sort-icon">⇅</span><span class="col-resizer" data-key="latest" title="Drag to resize, double-click to reset"></span></th>
+            <th class="sortable" data-sort-col="8" onclick="onLeadSort(this)">F/U<span class="sort-icon">⇅</span><span class="col-resizer" data-key="fu" title="Drag to resize, double-click to reset"></span></th>
+            <th>Action<span class="col-resizer" data-key="action" title="Drag to resize, double-click to reset"></span></th>
+          </tr>
+        </thead>
+        <tbody id="hlTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- History Modal (Main Dashboard) -->
+<div id="historyModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <h3 id="modalTitle">Billing History</h3>
+    <div class="modal-sub" id="modalSub"></div>
+    <div class="modal-stats" id="modalStats"></div>
+    <table>
+      <thead><tr><th>Date</th><th>Product</th><th>Segment</th><th>Qty</th><th>Value</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Credit Policy Details Modal -->
+<div id="creditDetailsModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeCreditModal()">&times;</span>
+    <h3 id="creditModalTitle">Credit Policy Details</h3>
+    <div class="modal-sub" id="creditModalSub"></div>
+    <div class="modal-stats" id="creditModalStats"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Invoice No</th><th>Billing Type</th><th>Credit Days</th><th>Due Date</th>
+          <th>Total Bill Value</th><th>Amount Received</th><th>Balance Amount</th><th>Reminder Dates</th><th>Discount End</th>
+        </tr>
+      </thead>
+      <tbody id="creditHistoryBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Hot Lead Details Modal -->
+<div id="leadDetailsModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeLeadModal()">&times;</span>
+    <h3 id="leadModalTitle">Lead Details</h3>
+    <div class="modal-sub" id="leadModalSub"></div>
+    <div class="modal-actions" id="leadModalActions"></div>
+    <div class="lead-info-grid" id="leadInfoGrid"></div>
+    <h4 class="tl-title" id="leadTimelineTitle">Status &amp; Remarks</h4>
+    <div class="timeline" id="leadTimeline"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="hlToast" class="hl-toast"></div>
+
+<!-- Back to Top button -->
+<button id="backToTop" class="back-to-top" onclick="scrollToTop()" title="Back to Top" aria-label="Back to Top">
+  <span class="btt-icon">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 19V6M5 12l7-7 7 7" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </span>
+  <span class="btt-text">Back to Top</span>
+</button>
+
+<script>
+  let globalData = [];
+  let globalCreditData = [];
+  let aggregatedData = {};
+  let currentTab = 'active';
+  let currentCreditDetails = {};
+  let currentCreditTableData = [];
+
+  let selectedDealers = new Set();
+  let selectedStates = new Set();
+  let selectedStatuses = new Set();
+  let selectedSalesPersons = new Set();
+  let searchText = '';
+
+  let creditSelectedOutstanding = new Set();
+  let creditSelectedBillingTypes = new Set();
+  let creditSelectedCreditDays   = new Set();
+  let creditSelectedSalesPersons = new Set();
+
+  let mainDateRange   = { start: null, end: null };
+  let creditDateRange = { start: null, end: null };
+  let mainDatePicker   = null;
+  let creditDatePicker = null;
+
+  let mainSortState   = { col: null, dir: 'asc' };
+  let creditSortState = { col: null, dir: 'asc' };
+
+  /* ============ Loading overlay ============ */
+  function showLoading(msg, sub) {
+    document.getElementById('loadingText').innerText = msg || 'Loading...';
+    document.getElementById('loadingSub').innerText  = sub || 'Please wait, this may take a moment';
+    document.getElementById('loadingOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+  }
+  function hideLoading() {
+    document.getElementById('loadingOverlay').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+
+  /* ============ Date range helpers ============ */
+  function onMainDateChange(selectedDates) {
+    if (selectedDates && selectedDates.length === 2) {
+      const s = new Date(selectedDates[0]); s.setHours(0,0,0,0);
+      const e = new Date(selectedDates[1]); e.setHours(23,59,59,999);
+      mainDateRange = { start: s, end: e };
+    } else {
+      mainDateRange = { start: null, end: null };
+    }
+    if (currentTab !== 'credit' && currentTab !== 'leads') renderMainDashboardData(currentTab);
+  }
+  function onCreditDateChange(selectedDates) {
+    if (selectedDates && selectedDates.length === 2) {
+      const s = new Date(selectedDates[0]); s.setHours(0,0,0,0);
+      const e = new Date(selectedDates[1]); e.setHours(23,59,59,999);
+      creditDateRange = { start: s, end: e };
+    } else {
+      creditDateRange = { start: null, end: null };
+    }
+    if (currentTab === 'credit') applyCreditFilters();
+  }
+  function rowInDateRange(rowDate, range) {
+    if (!range.start || !range.end) return true;
+    const d = new Date(rowDate);
+    if (isNaN(d.getTime())) return false;
+    d.setHours(0,0,0,0);
+    return d >= range.start && d <= range.end;
+  }
+
+  window.onload = function() {
+    if (typeof flatpickr !== 'undefined') {
+      mainDatePicker = flatpickr('#mainDateRange', {
+        mode: 'range', dateFormat: 'd-M-Y', allowInput: false, clickOpens: true,
+        onChange: function(selectedDates) { onMainDateChange(selectedDates); }
+      });
+      creditDatePicker = flatpickr('#creditDateRange', {
+        mode: 'range', dateFormat: 'd-M-Y', allowInput: false, clickOpens: true,
+        onChange: function(selectedDates) { onCreditDateChange(selectedDates); }
+      });
+    }
+
+    showLoading('Loading Data...', 'Fetching records, please wait');
+    document.getElementById('loader').style.display = 'block';
+    google.script.run
+      .withSuccessHandler(onDataLoaded)
+      .withFailureHandler(onError)
+      .getSheetData();
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('#dealerMsWrap')) { document.getElementById('dealerMsPanel').classList.remove('open'); document.getElementById('dealerMsBtn').classList.remove('open'); }
+      if (!e.target.closest('#stateMsWrap')) { document.getElementById('stateMsPanel').classList.remove('open'); document.getElementById('stateMsBtn').classList.remove('open'); }
+      if (!e.target.closest('#statusMsWrap')) { document.getElementById('statusMsPanel').classList.remove('open'); document.getElementById('statusMsBtn').classList.remove('open'); }
+      if (!e.target.closest('#salesPersonMsWrap')) { document.getElementById('salesPersonMsPanel').classList.remove('open'); document.getElementById('salesPersonMsBtn').classList.remove('open'); }
+
+      if (!e.target.closest('#creditOutstandingMsWrap')) { document.getElementById('creditOutstandingMsPanel').classList.remove('open'); document.getElementById('creditOutstandingMsBtn').classList.remove('open'); }
+      if (!e.target.closest('#creditBillingTypeMsWrap')) { document.getElementById('creditBillingTypeMsPanel').classList.remove('open'); document.getElementById('creditBillingTypeMsBtn').classList.remove('open'); }
+      if (!e.target.closest('#creditCreditDaysMsWrap')) { document.getElementById('creditCreditDaysMsPanel').classList.remove('open'); document.getElementById('creditCreditDaysMsBtn').classList.remove('open'); }
+      if (!e.target.closest('#creditSalesPersonMsWrap')) { document.getElementById('creditSalesPersonMsPanel').classList.remove('open'); document.getElementById('creditSalesPersonMsBtn').classList.remove('open'); }
+    });
+
+    window.addEventListener('scroll', handleBackToTopVisibility);
+    handleBackToTopVisibility();
+  };
+
+  /* ===== Back to Top ===== */
+  function handleBackToTopVisibility() {
+    const btn = document.getElementById('backToTop');
+    if (!btn) return;
+    if (window.scrollY > 300) btn.classList.add('show');
+    else btn.classList.remove('show');
+  }
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ===== Sort logic ===== */
+  function toggleSortState(state, col) {
+    if (state.col === col) {
+      state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      state.col = col;
+      state.dir = 'asc';
+    }
+  }
+
+  function applyMainSort(dealers) {
+    if (mainSortState.col === null) return dealers;
+    const col = mainSortState.col;
+    const mult = mainSortState.dir === 'asc' ? 1 : -1;
+    const copy = dealers.slice();
+    copy.sort((a, b) => {
+      let va, vb;
+      switch (col) {
+        case 1: va = (a.name || '').toLowerCase();         vb = (b.name || '').toLowerCase(); break;
+        case 2: va = (a.region || '').toLowerCase();       vb = (b.region || '').toLowerCase(); break;
+        case 3: va = (a.state || '').toLowerCase();        vb = (b.state || '').toLowerCase(); break;
+        case 4: va = (a.salesPerson || '').toLowerCase();  vb = (b.salesPerson || '').toLowerCase(); break;
+        case 5: va = (a.activeStatus || '').toLowerCase(); vb = (b.activeStatus || '').toLowerCase(); break;
+        case 6: va = Number(a.totalAmount) || 0;           vb = Number(b.totalAmount) || 0; break;
+        case 7: va = a.lastBilling ? a.lastBilling.getTime() : 0;
+                vb = b.lastBilling ? b.lastBilling.getTime() : 0; break;
+        default: return 0;
+      }
+      if (va < vb) return -1 * mult;
+      if (va > vb) return  1 * mult;
+      return 0;
+    });
+    return copy;
+  }
+
+  function applyCreditSort(data) {
+    if (creditSortState.col === null) return data;
+    const col = creditSortState.col;
+    const mult = creditSortState.dir === 'asc' ? 1 : -1;
+    const copy = data.slice();
+    copy.sort((a, b) => {
+      let va, vb;
+      switch (col) {
+        case 1: va = (a.name || '').toLowerCase();         vb = (b.name || '').toLowerCase(); break;
+        case 2: va = (a.region || '').toLowerCase();       vb = (b.region || '').toLowerCase(); break;
+        case 3: va = (a.state || '').toLowerCase();        vb = (b.state || '').toLowerCase(); break;
+        case 4: va = (a.salesPerson || '').toLowerCase();  vb = (b.salesPerson || '').toLowerCase(); break;
+        case 5: va = Number(a.totalBilling) || 0;          vb = Number(b.totalBilling) || 0; break;
+        case 6: va = Number(a.discountValue) || 0;         vb = Number(b.discountValue) || 0; break;
+        case 7: va = Number(a.totalBalance) || 0;          vb = Number(b.totalBalance) || 0; break;
+        case 8: va = a.latestDueDate ? a.latestDueDate.getTime() : 0;
+                vb = b.latestDueDate ? b.latestDueDate.getTime() : 0; break;
+        default: return 0;
+      }
+      if (va < vb) return -1 * mult;
+      if (va > vb) return  1 * mult;
+      return 0;
+    });
+    return copy;
+  }
+
+  function updateSortIcons(tableSelector, state) {
+    document.querySelectorAll(tableSelector + ' th.sortable').forEach(th => {
+      const col = Number(th.getAttribute('data-sort-col'));
+      const icon = th.querySelector('.sort-icon');
+      th.classList.remove('sorted');
+      if (col === state.col) {
+        th.classList.add('sorted');
+        icon.textContent = state.dir === 'asc' ? '▲' : '▼';
+      } else {
+        icon.textContent = '⇅';
+      }
+    });
+  }
+
+  function onMainSort(th) {
+    const col = Number(th.getAttribute('data-sort-col'));
+    toggleSortState(mainSortState, col);
+    renderTable();
+  }
+
+  function onCreditSort(th) {
+    const col = Number(th.getAttribute('data-sort-col'));
+    toggleSortState(creditSortState, col);
+    renderCreditTable(currentCreditTableData.length ? currentCreditTableData : []);
+  }
+
+  /* ===== CSV export ===== */
+  function dateStamp() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+  }
+  function csvCell(val) {
+    let s = (val == null) ? '' : String(val);
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function downloadCSV(filename, rows) {
+    const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  }
+  function exportMainCSV() {
+    const dealers = applyMainSort(getFilteredDealers());
+    if (!dealers || dealers.length === 0) {
+      alert('No data to export for current filters.');
+      return;
+    }
+    const rows = [['#', 'Business Name', 'Region', 'State', 'Sales Person', 'Active Status', 'Total Amount', 'Last Billing']];
+    dealers.forEach((d, i) => {
+      rows.push([
+        i + 1, d.name || '', d.region || '', d.state || '', d.salesPerson || '',
+        d.activeStatus || '', (Number(d.totalAmount) || 0).toFixed(2),
+        d.lastBilling ? formatDate(d.lastBilling) : ''
+      ]);
+    });
+    const tabNameMap = { active: 'Active_Dealers', all: 'All_Dealers', last3: 'Last_3_Months', last6: 'Last_6_Months' };
+    const tag = tabNameMap[currentTab] || 'Dealers';
+    downloadCSV('Dealers_' + tag + '_' + dateStamp() + '.csv', rows);
+  }
+  function exportCreditCSV() {
+    const data = currentCreditTableData || [];
+    if (data.length === 0) {
+      alert('No data to export for current filters.');
+      return;
+    }
+    const rows = [['#', 'Business Name', 'Region', 'State', 'Sales Person', 'Total Billing', 'Discount Value', 'Outstanding Balance', 'Due Date']];
+    data.forEach((d, i) => {
+      rows.push([
+        i + 1, d.name || '', d.region || '', d.state || '', d.salesPerson || '',
+        (Number(d.totalBilling) || 0).toFixed(2),
+        (Number(d.discountValue) || 0).toFixed(2),
+        (Number(d.totalBalance) || 0).toFixed(2),
+        d.latestDueDate ? formatDate(d.latestDueDate) : ''
+      ]);
+    });
+    downloadCSV('Credit_Policy_' + dateStamp() + '.csv', rows);
+  }
+
+  /* ===== Data load ===== */
+  function onError(err) {
+    hideLoading();
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('creditLoader').style.display = 'none';
+    const msg = (err && err.message) ? err.message : String(err);
+    document.getElementById('tableBody').innerHTML =
+      '<tr class="empty-row"><td colspan="9" style="color:#c22c4b;font-style:normal;font-weight:600;">Data load error: '
+      + escapeHtml(msg) + '</td></tr>';
+    alert('Error loading data: ' + msg);
+  }
+  function onDataLoaded(jsonStr) {
+    hideLoading();
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('creditLoader').style.display = 'none';
+
+    if (jsonStr == null || jsonStr === '') {
+      document.getElementById('tableBody').innerHTML = '<tr class="empty-row"><td colspan="9">Server se khaali response aaya.</td></tr>';
+      return;
+    }
+    let payload;
+    try { payload = JSON.parse(jsonStr); }
+    catch (e) {
+      document.getElementById('tableBody').innerHTML = '<tr class="empty-row"><td colspan="9">Data parse nahi hua: ' + escapeHtml(e.message) + '</td></tr>';
+      return;
+    }
+    globalData = payload.main || [];
+    globalCreditData = payload.credit || [];
+    if (globalData.length === 0 && globalCreditData.length === 0) {
+      document.getElementById('tableBody').innerHTML = '<tr class="empty-row"><td colspan="9">0 rows mile.</td></tr>';
+      return;
+    }
+    initCreditPolicyUI();
+    renderCurrentTab();
+  }
+
+  function switchTab(tabName, ev) {
+    currentTab = tabName;
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    if (ev && ev.currentTarget) ev.currentTarget.classList.add('active');
+
+    selectedDealers.clear(); selectedStates.clear(); selectedStatuses.clear();
+    selectedSalesPersons.clear();
+    searchText = '';
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchClear').classList.remove('visible');
+
+    renderCurrentTab();
+  }
+
+  function renderCurrentTab() {
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
+    const mainC   = document.getElementById('mainDashboardContainer');
+    const creditC = document.getElementById('creditPolicyContainer');
+    const leadsC  = document.getElementById('leadsContainer');
+    leadsC.style.display = 'none';
+
+    // Full-width layout only for Hot Incoming Leads
+    document.body.classList.toggle('hl-wide', currentTab === 'leads');
+
+    if (currentTab === 'leads') {
+      pageTitle.innerHTML = '🔥 Hot Incoming Leads';
+      pageSubtitle.innerText = 'Dealership enquiries with complete follow-up history';
+      mainC.style.display = 'none';
+      creditC.style.display = 'none';
+      leadsC.style.display = 'block';
+      openLeadsTab();
+    } else if (currentTab === 'credit') {
+      pageTitle.innerHTML = '💳 Credit Policy & Outstanding';
+      pageSubtitle.innerText = 'Track invoices, payments, and overdue balances';
+      mainC.style.display = 'none';
+      creditC.style.display = 'block';
+      document.getElementById('creditLoader').style.display = 'none';
+      document.getElementById('creditContentWrapper').style.display = 'block';
+      applyCreditFilters();
+    } else {
+      pageTitle.innerHTML = '📊 Billing Register & Dealers Dashboard';
+      pageSubtitle.innerText = 'Real-time billing analytics at a glance';
+      mainC.style.display = 'block';
+      creditC.style.display = 'none';
+      renderMainDashboardData(currentTab);
+    }
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime()) || d.getFullYear() === 1970) return '-';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const day = String(d.getDate()).padStart(2, '0');
+    return day + '-' + months[d.getMonth()] + '-' + d.getFullYear();
+  }
+  function formatCurrency(n) {
+    if (isNaN(n)) return '₹0';
+    return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  }
+
+  /* ===== Main dashboard ===== */
+  function renderMainDashboardData(tabName) {
+    const today = new Date();
+    const threeMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
+    const sixMonthsAgo   = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
+
+    const filteredData = globalData.filter(row => {
+      const rowDate = new Date(row[0]);
+      const activeStatus = row[18];
+
+      let tabMatch = false;
+      if (tabName === 'active')       tabMatch = activeStatus === 'Active';
+      else if (tabName === 'all')     tabMatch = true;
+      else if (tabName === 'last3')   tabMatch = rowDate >= threeMonthsAgo;
+      else if (tabName === 'last6')   tabMatch = rowDate >= sixMonthsAgo;
+      if (!tabMatch) return false;
+
+      if (!rowInDateRange(row[0], mainDateRange)) return false;
+      return true;
+    });
+
+    aggregatedData = {};
+    filteredData.forEach(row => {
+      const businessName = row[1];
+      if (!businessName) return;
+      if (!aggregatedData[businessName]) {
+        aggregatedData[businessName] = {
+          name: businessName, region: row[3], state: row[4],
+          salesPerson: row[5], activeStatus: row[18],
+          totalAmount: 0, lastBilling: null, history: []
+        };
+      }
+      aggregatedData[businessName].totalAmount += Number(row[14]) || 0;
+      const tb = row[19];
+      if (tb) {
+        const tbDate = new Date(tb);
+        if (!isNaN(tbDate.getTime())) {
+          if (!aggregatedData[businessName].lastBilling || tbDate > aggregatedData[businessName].lastBilling) {
+            aggregatedData[businessName].lastBilling = tbDate;
+          }
+        }
+      }
+      aggregatedData[businessName].history.push({
+        date: row[0], product: row[8], partNo: row[16], qty: row[10], value: row[11]
+      });
+    });
+
+    populateFilterDropdowns();
+    updateStats();
+    renderTable();
+  }
+
+  function getFilteredDealers() {
+    const all = Object.values(aggregatedData);
+    const search = searchText.trim().toLowerCase();
+    return all.filter(d => {
+      if (selectedDealers.size > 0 && !selectedDealers.has(d.name)) return false;
+      if (selectedStates.size > 0 && !selectedStates.has(d.state || '')) return false;
+      if (selectedStatuses.size > 0 && !selectedStatuses.has(d.activeStatus || '')) return false;
+      if (selectedSalesPersons.size > 0 && !selectedSalesPersons.has(d.salesPerson || '')) return false;
+      if (search) {
+        const hay = (d.name + ' ' + (d.region||'') + ' ' + (d.state||'') + ' ' + (d.salesPerson||'') + ' ' + (d.activeStatus||'')).toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+  }
+
+  function buildMsList(listId, values, selSet, type, emptyText) {
+    const list = document.getElementById(listId);
+    list.innerHTML = values.length === 0 ? '<div style="padding:10px;color:#999;font-size:13px;">' + emptyText + '</div>' : '';
+    values.forEach(v => {
+      const lbl = document.createElement('label');
+      lbl.className = 'ms-item';
+      lbl.innerHTML = '<input type="checkbox" ' + (selSet.has(v) ? 'checked' : '') + ' /><span>' + escapeHtml(v) + '</span>';
+      lbl.querySelector('input').addEventListener('change', e => {
+        if (e.target.checked) selSet.add(v); else selSet.delete(v);
+        updateMsLabel(type); refreshFilteredView();
+      });
+      list.appendChild(lbl);
+    });
+  }
+
+  function populateFilterDropdowns() {
+    const dealers = Object.values(aggregatedData);
+    const dealerNames  = [...new Set(dealers.map(d => d.name))].sort((a,b) => String(a).localeCompare(String(b)));
+    const states       = [...new Set(dealers.map(d => d.state || '').filter(Boolean))].sort();
+    const statuses     = [...new Set(dealers.map(d => d.activeStatus || '').filter(Boolean))].sort();
+    const salesPersons = [...new Set(dealers.map(d => d.salesPerson || '').filter(Boolean))].sort((a,b) => String(a).localeCompare(String(b)));
+
+    [...selectedDealers].forEach(v => { if (!dealerNames.includes(v)) selectedDealers.delete(v); });
+    [...selectedStates].forEach(v => { if (!states.includes(v)) selectedStates.delete(v); });
+    [...selectedStatuses].forEach(v => { if (!statuses.includes(v)) selectedStatuses.delete(v); });
+    [...selectedSalesPersons].forEach(v => { if (!salesPersons.includes(v)) selectedSalesPersons.delete(v); });
+
+    buildMsList('dealerMsList', dealerNames, selectedDealers, 'dealer', 'No dealers');
+    buildMsList('stateMsList', states, selectedStates, 'state', 'No states');
+    buildMsList('statusMsList', statuses, selectedStatuses, 'status', 'No statuses');
+    buildMsList('salesPersonMsList', salesPersons, selectedSalesPersons, 'salesPerson', 'No sales persons');
+
+    updateMsLabel('dealer'); updateMsLabel('state'); updateMsLabel('status'); updateMsLabel('salesPerson');
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function updateMsLabel(type) {
+    let set, total, label;
+    const vals = Object.values(aggregatedData);
+    if (type === 'dealer')           { set = selectedDealers;      total = new Set(vals.map(d => d.name)).size; label = 'Dealers'; }
+    else if (type === 'state')       { set = selectedStates;       total = new Set(vals.map(d => d.state || '').filter(Boolean)).size; label = 'State'; }
+    else if (type === 'salesPerson') { set = selectedSalesPersons; total = new Set(vals.map(d => d.salesPerson || '').filter(Boolean)).size; label = 'Sales Person'; }
+    else                             { set = selectedStatuses;     total = new Set(vals.map(d => d.activeStatus || '').filter(Boolean)).size; label = 'Active Status'; }
+    const el = document.getElementById(type + 'MsLabel');
+    if (set.size === 0 || set.size === total) el.innerText = label + ' (All)';
+    else el.innerText = label + ' (' + set.size + ')';
+  }
+
+  function toggleMs(type, ev) {
+    ev.stopPropagation();
+    const panel = document.getElementById(type + 'MsPanel');
+    const btn   = document.getElementById(type + 'MsBtn');
+    const open = panel.classList.contains('open');
+    ['dealer','state','status','salesPerson'].forEach(t => {
+      document.getElementById(t + 'MsPanel').classList.remove('open');
+      document.getElementById(t + 'MsBtn').classList.remove('open');
+    });
+    if (!open) { panel.classList.add('open'); btn.classList.add('open'); }
+  }
+
+  function selectAllMs(type, selectAll) {
+    const listId = type === 'dealer' ? 'dealerMsList'
+                 : type === 'state' ? 'stateMsList'
+                 : type === 'salesPerson' ? 'salesPersonMsList'
+                 : 'statusMsList';
+    document.querySelectorAll('#' + listId + ' input[type="checkbox"]').forEach(inp => { inp.checked = selectAll; });
+    const vals = Object.values(aggregatedData);
+    if (type === 'dealer') { selectedDealers.clear(); if (selectAll) vals.forEach(d => selectedDealers.add(d.name)); }
+    else if (type === 'state') { selectedStates.clear(); if (selectAll) vals.forEach(d => { if (d.state) selectedStates.add(d.state); }); }
+    else if (type === 'salesPerson') { selectedSalesPersons.clear(); if (selectAll) vals.forEach(d => { if (d.salesPerson) selectedSalesPersons.add(d.salesPerson); }); }
+    else { selectedStatuses.clear(); if (selectAll) vals.forEach(d => { if (d.activeStatus) selectedStatuses.add(d.activeStatus); }); }
+    updateMsLabel(type); refreshFilteredView();
+  }
+
+  function onSearchInput() {
+    searchText = document.getElementById('searchInput').value;
+    document.getElementById('searchClear').classList.toggle('visible', searchText.length > 0);
+    refreshFilteredView();
+  }
+  function clearSearch() {
+    document.getElementById('searchInput').value = '';
+    searchText = '';
+    document.getElementById('searchClear').classList.remove('visible');
+    refreshFilteredView();
+  }
+
+  function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    searchText = '';
+    document.getElementById('searchClear').classList.remove('visible');
+    selectedDealers.clear(); selectedStates.clear(); selectedStatuses.clear(); selectedSalesPersons.clear();
+    document.querySelectorAll('#dealerMsList input, #stateMsList input, #statusMsList input, #salesPersonMsList input').forEach(i => { i.checked = false; });
+    updateMsLabel('dealer'); updateMsLabel('state'); updateMsLabel('status'); updateMsLabel('salesPerson');
+    mainSortState = { col: null, dir: 'asc' };
+    if (mainDatePicker) mainDatePicker.setDate([], false);
+    mainDateRange = { start: null, end: null };
+    renderMainDashboardData(currentTab);
+  }
+
+  function refreshFilteredView() { updateStats(); renderTable(); }
+
+  function updateStats() {
+    const dealers = getFilteredDealers();
+    let totalAmount = 0, totalInvoices = 0;
+    dealers.forEach(d => { totalAmount += d.totalAmount; totalInvoices += d.history.length; });
+    const activeCount = dealers.filter(d => d.activeStatus === 'Active').length;
+    const avg = dealers.length ? totalAmount / dealers.length : 0;
+    document.getElementById('statDealers').innerText  = dealers.length;
+    document.getElementById('statAmount').innerText   = formatCurrency(totalAmount);
+    document.getElementById('statInvoices').innerText = totalInvoices;
+    document.getElementById('statAvg').innerText      = formatCurrency(avg);
+    document.getElementById('statActive').innerText   = activeCount;
+  }
+
+  function statusBadge(status) {
+    const s = String(status || '').trim();
+    if (!s) return '<span class="status-badge status-neutral">-</span>';
+    if (s.toLowerCase() === 'active') return '<span class="status-badge status-active">' + escapeHtml(s) + '</span>';
+    return '<span class="status-badge status-inactive">' + escapeHtml(s) + '</span>';
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    const dealers = applyMainSort(getFilteredDealers());
+    updateSortIcons('#dataTable', mainSortState);
+
+    if (dealers.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="9">No data found for this criteria.</td></tr>';
+      return;
+    }
+
+    const keys = Object.keys(aggregatedData);
+    dealers.forEach((dealer, i) => {
+      const idx = keys.indexOf(dealer.name);
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="col-sno">' + (i + 1) + '</td>' +
+        '<td><strong>' + escapeHtml(dealer.name) + '</strong></td>' +
+        '<td>' + escapeHtml(dealer.region || '-') + '</td>' +
+        '<td>' + escapeHtml(dealer.state || '-') + '</td>' +
+        '<td>' + escapeHtml(dealer.salesPerson || '-') + '</td>' +
+        '<td>' + statusBadge(dealer.activeStatus) + '</td>' +
+        '<td><strong>' + formatCurrency(dealer.totalAmount) + '</strong></td>' +
+        '<td class="last-billing">' + (dealer.lastBilling ? formatDate(dealer.lastBilling) : '-') + '</td>' +
+        '<td><button class="btn-history" onclick="showHistory(' + idx + ')">Details</button></td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function showHistory(index) {
+    const dealer = Object.values(aggregatedData)[index];
+    if (!dealer) return;
+    document.getElementById('modalTitle').innerText = dealer.name;
+    document.getElementById('modalSub').innerText = (dealer.region || '-') + ' • ' + (dealer.state || '-') + ' • ' + (dealer.salesPerson || '-') + ' • ' + (dealer.activeStatus || '-');
+
+    const totalInv = dealer.history.length;
+    let totalVal = 0, totalQty = 0;
+    dealer.history.forEach(h => { totalVal += Number(h.value) || 0; totalQty += Number(h.qty) || 0; });
+    const avg = totalInv ? totalVal / totalInv : 0;
+
+    document.getElementById('modalStats').innerHTML =
+      '<div class="modal-stat ms-blue"><div class="lbl">Total Invoices</div><div class="val">' + totalInv + '</div></div>' +
+      '<div class="modal-stat ms-green"><div class="lbl">Total Value</div><div class="val">' + formatCurrency(totalVal) + '</div></div>' +
+      '<div class="modal-stat ms-orange"><div class="lbl">Total Quantity</div><div class="val">' + totalQty + '</div></div>' +
+      '<div class="modal-stat ms-purple"><div class="lbl">Avg Value / Invoice</div><div class="val">' + formatCurrency(avg) + '</div></div>';
+
+    const historyBody = document.getElementById('historyBody');
+    historyBody.innerHTML = '';
+    dealer.history.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + formatDate(item.date) + '</td>' +
+        '<td>' + escapeHtml(item.product || '-') + '</td>' +
+        '<td>' + escapeHtml(item.partNo || '-') + '</td>' +
+        '<td>' + escapeHtml(item.qty || '-') + '</td>' +
+        '<td>' + formatCurrency(item.value || 0) + '</td>';
+      historyBody.appendChild(tr);
+    });
+    document.getElementById('historyModal').style.display = 'block';
+  }
+  function closeModal() { document.getElementById('historyModal').style.display = 'none'; }
+
+  /* ===== Credit policy ===== */
+  function creditMsPrefix(type) {
+    return type === 'outstanding' ? 'creditOutstandingMs' :
+           type === 'billingType' ? 'creditBillingTypeMs' :
+           type === 'salesPerson' ? 'creditSalesPersonMs' : 'creditCreditDaysMs';
+  }
+  function getCreditSet(type) {
+    if (type === 'outstanding')  return creditSelectedOutstanding;
+    if (type === 'billingType')  return creditSelectedBillingTypes;
+    if (type === 'salesPerson')  return creditSelectedSalesPersons;
+    return creditSelectedCreditDays;
+  }
+
+  function renderCreditMsList(type, items) {
+    const prefix = creditMsPrefix(type);
+    const list = document.getElementById(prefix + 'List');
+    const set  = getCreditSet(type);
+    list.innerHTML = items.length === 0 ? '<div style="padding:10px;color:#999;font-size:13px;">No options</div>' : '';
+    items.forEach(item => {
+      const label = document.createElement('label');
+      label.className = 'ms-item';
+      label.innerHTML = '<input type="checkbox" data-val="' + escapeHtml(item.val) + '" ' + (set.has(item.val) ? 'checked' : '') + ' /><span>' + escapeHtml(item.label) + '</span>';
+      label.querySelector('input').addEventListener('change', e => {
+        if (e.target.checked) set.add(item.val); else set.delete(item.val);
+        updateCreditMsLabel(type);
+        applyCreditFilters();
+      });
+      list.appendChild(label);
+    });
+  }
+
+  function updateCreditMsLabel(type) {
+    const el = document.getElementById(creditMsPrefix(type) + 'Label');
+    const set = getCreditSet(type);
+    if (type === 'outstanding') {
+      if (set.size === 0 || set.size === 2) el.innerText = 'All Outstanding Status';
+      else if (set.has('has'))              el.innerText = 'Outstanding Only';
+      else                                  el.innerText = 'Paid Only';
+      return;
+    }
+    const baseLabel = type === 'billingType' ? 'Billing Type' : type === 'salesPerson' ? 'Sales Person' : 'Credit Days';
+    if (set.size === 0) {
+      el.innerText = 'All ' + baseLabel;
+    } else if (set.size === 1) {
+      const v = [...set][0];
+      el.innerText = type === 'creditDays' ? v + ' Days' : v;
+    } else {
+      el.innerText = baseLabel + ' (' + set.size + ')';
+    }
+  }
+
+  function toggleCreditMs(type, ev) {
+    ev.stopPropagation();
+    const prefix = creditMsPrefix(type);
+    const panel = document.getElementById(prefix + 'Panel');
+    const btn   = document.getElementById(prefix + 'Btn');
+    const open  = panel.classList.contains('open');
+    ['outstanding', 'billingType', 'creditDays', 'salesPerson'].forEach(t => {
+      document.getElementById(creditMsPrefix(t) + 'Panel').classList.remove('open');
+      document.getElementById(creditMsPrefix(t) + 'Btn').classList.remove('open');
+    });
+    if (!open) { panel.classList.add('open'); btn.classList.add('open'); }
+  }
+
+  function selectAllCreditMs(type, selectAll) {
+    const list = document.getElementById(creditMsPrefix(type) + 'List');
+    const set  = getCreditSet(type);
+    set.clear();
+    list.querySelectorAll('input[type="checkbox"]').forEach(inp => {
+      inp.checked = selectAll;
+      if (selectAll) set.add(inp.getAttribute('data-val'));
+    });
+    updateCreditMsLabel(type);
+    applyCreditFilters();
+  }
+
+  function initCreditPolicyUI() {
+    renderCreditMsList('outstanding', [{ val: 'has', label: 'Outstanding' }, { val: 'no', label: 'Paid' }]);
+    const billingTypes = [...new Set(globalCreditData.map(row => row[4]).filter(Boolean))].map(String).sort();
+    renderCreditMsList('billingType', billingTypes.map(bt => ({ val: bt, label: bt })));
+    const creditDays = [...new Set(globalCreditData.map(row => row[5]).filter(Boolean))].map(String).sort((a, b) => Number(a) - Number(b));
+    renderCreditMsList('creditDays', creditDays.map(cd => ({ val: cd, label: cd + ' Days' })));
+    const creditSalesPersons = [...new Set(globalCreditData.map(row => row[13]).filter(Boolean))].map(String).sort((a,b) => a.localeCompare(b));
+    renderCreditMsList('salesPerson', creditSalesPersons.map(sp => ({ val: sp, label: sp })));
+
+    updateCreditMsLabel('outstanding');
+    updateCreditMsLabel('billingType');
+    updateCreditMsLabel('creditDays');
+    updateCreditMsLabel('salesPerson');
+  }
+
+  function clearCreditSearch() {
+    document.getElementById('creditSearch').value = '';
+    document.getElementById('creditSearchClear').classList.remove('visible');
+    applyCreditFilters();
+  }
+
+  function resetCreditFilters() {
+    document.getElementById('creditSearch').value = '';
+    document.getElementById('creditSearchClear').classList.remove('visible');
+    creditSelectedOutstanding.clear();
+    creditSelectedBillingTypes.clear();
+    creditSelectedCreditDays.clear();
+    creditSelectedSalesPersons.clear();
+    document.querySelectorAll('#creditOutstandingMsList input, #creditBillingTypeMsList input, #creditCreditDaysMsList input, #creditSalesPersonMsList input').forEach(i => { i.checked = false; });
+    updateCreditMsLabel('outstanding');
+    updateCreditMsLabel('billingType');
+    updateCreditMsLabel('creditDays');
+    updateCreditMsLabel('salesPerson');
+    creditSortState = { col: null, dir: 'asc' };
+    if (creditDatePicker) creditDatePicker.setDate([], false);
+    creditDateRange = { start: null, end: null };
+    applyCreditFilters();
+  }
+
+  function applyCreditFilters() {
+    const search = document.getElementById('creditSearch').value.toLowerCase().trim();
+    document.getElementById('creditSearchClear').classList.toggle('visible', search.length > 0);
+
+    const filteredInvoices = globalCreditData.filter(row => {
+      if (!rowInDateRange(row[0], creditDateRange)) return false;
+      if (search) {
+        const bName   = String(row[2]  || '').toLowerCase();
+        const sPerson = String(row[13] || '').toLowerCase();
+        const invNo   = String(row[1]  || '').toLowerCase();
+        if (!bName.includes(search) && !sPerson.includes(search) && !invNo.includes(search)) return false;
+      }
+      if (creditSelectedBillingTypes.size > 0 && !creditSelectedBillingTypes.has(String(row[4]))) return false;
+      if (creditSelectedCreditDays.size > 0 && !creditSelectedCreditDays.has(String(row[5]))) return false;
+      if (creditSelectedSalesPersons.size > 0 && !creditSelectedSalesPersons.has(String(row[13] || ''))) return false;
+      return true;
+    });
+
+    const aggregated = {};
+    filteredInvoices.forEach(row => {
+      const bName = row[2];
+      if (!bName) return;
+      if (!aggregated[bName]) {
+        aggregated[bName] = {
+          name: bName, region: row[11], state: row[12], salesPerson: row[13],
+          totalBilling: 0, discountValue: 0, totalReceived: 0, totalBalance: 0,
+          latestDueDate: null, history: []
+        };
+      }
+      const billVal = Number(row[7]) || 0;
+      const disVal  = Number(row[8]) || 0;
+      const recVal  = Number(row[9]) || 0;
+      let balVal    = Number(row[10]) || 0;
+      if (balVal < 0) balVal = 0;
+
+      aggregated[bName].totalBilling  += billVal;
+      aggregated[bName].totalReceived += recVal;
+      aggregated[bName].totalBalance  += balVal;
+      aggregated[bName].discountValue += disVal;
+
+      const dDate = new Date(row[6]);
+      if (!isNaN(dDate.getTime())) {
+        if (!aggregated[bName].latestDueDate || dDate > aggregated[bName].latestDueDate) {
+          aggregated[bName].latestDueDate = dDate;
+        }
+      }
+      aggregated[bName].history.push({
+        date: row[0], invoiceNo: row[1], billingType: row[4], creditDays: row[5],
+        dueDate: row[6], billValue: billVal, received: recVal, balance: balVal,
+        reminderDates: row[14], discountEnd: row[15]
+      });
+    });
+
+    let finalArray = Object.values(aggregated);
+    if (creditSelectedOutstanding.size === 1) {
+      if (creditSelectedOutstanding.has('has')) finalArray = finalArray.filter(d => d.totalBalance > 0);
+      else finalArray = finalArray.filter(d => d.totalBalance === 0);
+    }
+    renderCreditTable(finalArray);
+  }
+
+  function renderCreditTable(dataToRender) {
+    const tbody = document.getElementById('creditTableBody');
+    tbody.innerHTML = '';
+
+    const sorted = applyCreditSort(dataToRender);
+    currentCreditTableData = sorted;
+    currentCreditDetails = {};
+    updateSortIcons('#creditTable', creditSortState);
+
+    let totalBilled = 0, totalReceived = 0, totalBalance = 0;
+
+    if (sorted.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="10">No records found for the selected filters.</td></tr>';
+      document.getElementById('creditStatBilled').innerText = '₹0';
+      document.getElementById('creditStatReceived').innerText = '₹0';
+      document.getElementById('creditStatBalance').innerText = '₹0';
+      document.getElementById('creditStatInvoices').innerText = '0';
+      return;
+    }
+
+    sorted.forEach((dealer, i) => {
+      currentCreditDetails[i] = dealer;
+      totalBilled   += dealer.totalBilling;
+      totalReceived += dealer.totalReceived;
+      totalBalance  += dealer.totalBalance;
+
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="col-sno">' + (i + 1) + '</td>' +
+        '<td><strong>' + escapeHtml(dealer.name) + '</strong></td>' +
+        '<td>' + escapeHtml(dealer.region || '-') + '</td>' +
+        '<td>' + escapeHtml(dealer.state || '-') + '</td>' +
+        '<td>' + escapeHtml(dealer.salesPerson || '-') + '</td>' +
+        '<td style="color:#1155cc;font-weight:700;">' + formatCurrency(dealer.totalBilling) + '</td>' +
+        '<td style="color:#000000;font-weight:700;">' + formatCurrency(dealer.discountValue) + '</td>' +
+        '<td style="color:#c22c4b;font-weight:700;">' + formatCurrency(dealer.totalBalance) + '</td>' +
+        '<td style="font-weight:700;color:#1e6ba8;">' + (dealer.latestDueDate ? formatDate(dealer.latestDueDate) : '-') + '</td>' +
+        '<td><button class="btn-history" onclick="showCreditDetails(' + i + ')">Details</button></td>';
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('creditStatBilled').innerText   = formatCurrency(totalBilled);
+    document.getElementById('creditStatReceived').innerText = formatCurrency(totalReceived);
+    document.getElementById('creditStatBalance').innerText  = formatCurrency(totalBalance);
+    document.getElementById('creditStatInvoices').innerText = sorted.reduce((sum, d) => sum + d.history.length, 0);
+  }
+
+  function showCreditDetails(idx) {
+    const dealer = currentCreditDetails[idx];
+    if (!dealer) return;
+
+    document.getElementById('creditModalTitle').innerText = dealer.name;
+    document.getElementById('creditModalSub').innerText = (dealer.region || '-') + ' • ' + (dealer.state || '-') + ' • Sales Person: ' + (dealer.salesPerson || '-');
+
+    document.getElementById('creditModalStats').innerHTML =
+      '<div class="modal-stat ms-blue"><div class="lbl">Total Billed</div><div class="val">' + formatCurrency(dealer.totalBilling) + '</div></div>' +
+      '<div class="modal-stat ms-green"><div class="lbl">Total Received</div><div class="val">' + formatCurrency(dealer.totalReceived) + '</div></div>' +
+      '<div class="modal-stat ms-pink"><div class="lbl">Total Outstanding</div><div class="val">' + formatCurrency(dealer.totalBalance) + '</div></div>' +
+      '<div class="modal-stat ms-purple"><div class="lbl">Total Invoices</div><div class="val">' + dealer.history.length + '</div></div>';
+
+    const historyBody = document.getElementById('creditHistoryBody');
+    historyBody.innerHTML = '';
+    dealer.history.forEach(item => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + formatDate(item.date) + '</td>' +
+        '<td><strong>' + escapeHtml(item.invoiceNo || '-') + '</strong></td>' +
+        '<td>' + escapeHtml(item.billingType || '-') + '</td>' +
+        '<td>' + escapeHtml(item.creditDays || '-') + '</td>' +
+        '<td>' + formatDate(item.dueDate) + '</td>' +
+        '<td>' + formatCurrency(item.billValue) + '</td>' +
+        '<td style="color:#218d8d;font-weight:600;">' + formatCurrency(item.received) + '</td>' +
+        '<td style="color:#c22c4b;font-weight:700;">' + formatCurrency(item.balance) + '</td>' +
+        '<td><strong>' + escapeHtml(item.reminderDates || '-') + '</strong></td>' +
+        '<td><strong>' + escapeHtml(item.discountEnd || '-') + '</strong></td>';
+      historyBody.appendChild(tr);
+    });
+    document.getElementById('creditDetailsModal').style.display = 'block';
+  }
+  function closeCreditModal() { document.getElementById('creditDetailsModal').style.display = 'none'; }
+
+  window.onclick = function(event) {
+    const modal = document.getElementById('historyModal');
+    if (event.target === modal) modal.style.display = 'none';
+    const creditModal = document.getElementById('creditDetailsModal');
+    if (event.target === creditModal) creditModal.style.display = 'none';
+    const leadModal = document.getElementById('leadDetailsModal');
+    if (event.target === leadModal) leadModal.style.display = 'none';
+  };
+
+  /* =====================================================
+     HOT INCOMING LEADS
+  ===================================================== */
+  let hlLoaded = false, hlLoading = false, hlUiInit = false;
+  let hlHeaders = [], hlLeads = [], hlFiltered = [], hlMeta = {};
+  let hlDatePicker = null, hlDateRange = { start: null, end: null };
+  let hlSortState = { col: 2, dir: 'desc' };
+
+  /* ---- Column widths (shared for all users, stored on server) ---- */
+  const HL_COL_DEFAULTS = {
+    sno: 50, id: 100, date: 105, business: 200, mobile: 120,
+    city: 140, sp: 130, sc: 90, latest: 320, fu: 60, action: 95
+  };
+  const HL_FLEX_COL = 'latest';   // this column absorbs any extra screen width
+  const HL_MIN_W = 40, HL_MAX_W = 1200;
+  let hlColWidths = Object.assign({}, HL_COL_DEFAULTS);
+  let hlResize = null, hlJustResized = false, hlToastTimer = null, hlResizeRaf = null;
+
+  const HL_MONTHS = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+  const HL_ENTRY_RE = /^(\d{1,2})[\-\/ ]([A-Za-z]{3})[A-Za-z]*[\-\/ ](\d{4})\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s*[\-\u2013\u2014:]\s*(.*)$/;
+  const HL_SEP_RE   = /^[\s\-\u2013\u2014_=*.\u00b7\u2022]{3,}$/;
+
+  const HL_MS = {
+    state:  { label: 'State',         get: function(l) { return l.state; } },
+    sp:     { label: 'Sales Person',  get: function(l) { return l.salesPerson; } },
+    sc:     { label: 'SC',            get: function(l) { return l.sc; } },
+    status: { label: 'Latest Status', get: function(l) { return l.latestStatus; } }
+  };
+  const hlSel = { state: new Set(), sp: new Set(), sc: new Set(), status: new Set() };
+  const HL_BUCKET_CLASS = { interested:'ls-green', noresp:'ls-orange', notint:'ls-red', dealer:'ls-purple', followup:'ls-blue', other:'ls-grey', none:'ls-grey' };
+
+  /* ---------- helpers ---------- */
+  function hlNorm(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim().replace(/(^|\s)([a-z])/g, function(m, a, b) { return a + b.toUpperCase(); });
+  }
+  function hlCap(m) { return m.charAt(0).toUpperCase() + m.slice(1, 3).toLowerCase(); }
+  function hlIsUrl(v) {
+    const s = String(v || '').trim().toLowerCase();
+    return s.indexOf('http:') === 0 || s.indexOf('https:') === 0;
+  }
+  function hlDigits(m) {
+    let d = String(m || '').replace(/\D/g, '');
+    if (d.length === 10) d = '91' + d;
+    return d.length >= 10 ? d : '';
+  }
+  function hlAgo(dt) {
+    if (!dt) return '';
+    const days = Math.floor((Date.now() - dt.getTime()) / 86400000);
+    if (days < 0) return '';
+    if (days === 0) return 'today';
+    if (days === 1) return '1 day ago';
+    return days + ' days ago';
+  }
+  function hlToast(msg) {
+    const el = document.getElementById('hlToast');
+    el.innerText = msg;
+    el.classList.add('show');
+    clearTimeout(hlToastTimer);
+    hlToastTimer = setTimeout(function() { el.classList.remove('show'); }, 2500);
+  }
+  function parseLeadDate(v) {
+    const s = String(v || '').trim();
+    if (!s) return null;
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = s.match(/^(\d{1,2})[\-\/ ]([A-Za-z]{3})[A-Za-z]*[\-\/ ](\d{4})/);
+    if (m && HL_MONTHS[m[2].toLowerCase()] != null) return new Date(+m[3], HL_MONTHS[m[2].toLowerCase()], +m[1]);
+    m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    return null;
+  }
+  function hlBucket(s) {
+    const t = String(s || '').toLowerCase().trim();
+    if (!t) return 'other';
+    if (t === '(no follow-up)') return 'none';
+    if (/not\s*interest/.test(t)) return 'notint';
+    if (/interest|order|confirm|convert/.test(t)) return 'interested';
+    if (/not\s*pick|not\s*reach|not\s*connect|no\s*reply|no\s*answer|switch|busy|unreach/.test(t)) return 'noresp';
+    if (/dealer|already/.test(t)) return 'dealer';
+    if (/call\s*back|later|follow|meeting|visit/.test(t)) return 'followup';
+    return 'other';
+  }
+  function hlBadge(status) {
+    return '<span class="lead-status ' + HL_BUCKET_CLASS[hlBucket(status)] + '">' + escapeHtml(status || '-') + '</span>';
+  }
+
+  /* ---------- Column width: apply / resize / save ---------- */
+  function hlApplyColWidths() {
+    const wrap = document.getElementById('hlTableWrap');
+    const avail = wrap ? wrap.clientWidth : 0;
+    const cols = document.querySelectorAll('#hlColgroup col');
+
+    let total = 0;
+    cols.forEach(function(c) {
+      const key = c.getAttribute('data-key');
+      total += Number(hlColWidths[key]) || HL_COL_DEFAULTS[key] || 100;
+    });
+    const extra = (avail > total) ? (avail - total) : 0;   // fill full width
+
+    cols.forEach(function(c) {
+      const key = c.getAttribute('data-key');
+      let w = Number(hlColWidths[key]) || HL_COL_DEFAULTS[key] || 100;
+      if (key === HL_FLEX_COL) w += extra;
+      c.style.width = w + 'px';
+    });
+    document.getElementById('hlTable').style.width = (total + extra) + 'px';
+  }
+  function hlInitResizers() {
+    document.querySelectorAll('#hlTable .col-resizer').forEach(function(h) {
+      h.addEventListener('mousedown', hlStartResize);
+      h.addEventListener('click', function(e) { e.stopPropagation(); });
+      h.addEventListener('dblclick', function(e) {
+        e.stopPropagation();
+        const key = h.getAttribute('data-key');
+        hlColWidths[key] = HL_COL_DEFAULTS[key];
+        hlApplyColWidths();
+        hlSaveColWidths();
+      });
+    });
+    // Re-fit table when window size changes
+    window.addEventListener('resize', function() {
+      if (currentTab !== 'leads') return;
+      if (hlResizeRaf) cancelAnimationFrame(hlResizeRaf);
+      hlResizeRaf = requestAnimationFrame(hlApplyColWidths);
+    });
+  }
+  function hlStartResize(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const key = e.currentTarget.getAttribute('data-key');
+    hlResize = { key: key, startX: e.clientX, startW: Number(hlColWidths[key]) || HL_COL_DEFAULTS[key] };
+    document.body.classList.add('hl-resizing');
+    document.addEventListener('mousemove', hlOnResizeMove);
+    document.addEventListener('mouseup', hlOnResizeEnd);
+  }
+  function hlOnResizeMove(e) {
+    if (!hlResize) return;
+    let w = Math.round(hlResize.startW + (e.clientX - hlResize.startX));
+    w = Math.max(HL_MIN_W, Math.min(HL_MAX_W, w));
+    hlColWidths[hlResize.key] = w;
+    hlApplyColWidths();
+  }
+  function hlOnResizeEnd() {
+    document.removeEventListener('mousemove', hlOnResizeMove);
+    document.removeEventListener('mouseup', hlOnResizeEnd);
+    document.body.classList.remove('hl-resizing');
+    const changed = hlResize && hlColWidths[hlResize.key] !== hlResize.startW;
+    hlResize = null;
+    hlJustResized = true;
+    setTimeout(function() { hlJustResized = false; }, 80);
+    if (changed) hlSaveColWidths();
+  }
+  function hlSaveColWidths() {
+    hlToast('Saving column widths...');
+    google.script.run
+      .withSuccessHandler(function() { hlToast('✓ Column widths saved for everyone'); })
+      .withFailureHandler(function(err) { hlToast('⚠ Width save failed: ' + ((err && err.message) ? err.message : err)); })
+      .saveHotLeadsColWidths(JSON.stringify(hlColWidths));
+  }
+  function hlResetColWidths() {
+    if (!confirm('Saare columns ki width default par reset ho jaayegi (sabhi users ke liye). Continue?')) return;
+    hlColWidths = Object.assign({}, HL_COL_DEFAULTS);
+    hlApplyColWidths();
+    google.script.run
+      .withSuccessHandler(function() { hlToast('✓ Default widths restored for everyone'); })
+      .withFailureHandler(function(err) { hlToast('⚠ Reset failed: ' + ((err && err.message) ? err.message : err)); })
+      .resetHotLeadsColWidths();
+  }
+
+  /* ---------- Column O parser ---------- */
+  function parseLeadHistory(raw) {
+    const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let cur = null;
+    lines.forEach(function(line) {
+      const t = line.trim();
+      if (!t) return;
+      if (HL_SEP_RE.test(t)) { cur = null; return; }
+      const m = t.match(HL_ENTRY_RE);
+      if (m) {
+        let h = +m[4];
+        const ap = (m[6] || '').toUpperCase();
+        if (ap === 'PM' && h < 12) h += 12;
+        if (ap === 'AM' && h === 12) h = 0;
+        const mon = HL_MONTHS[m[2].toLowerCase()];
+        cur = {
+          dt: mon == null ? null : new Date(+m[3], mon, +m[1], h, +m[5]),
+          when: m[1].padStart(2, '0') + '-' + hlCap(m[2]) + '-' + m[3] + ' ' + m[4].padStart(2, '0') + ':' + m[5] + (ap ? ' ' + ap : ''),
+          status: hlNorm(m[7]),
+          remarks: [],
+          idx: out.length
+        };
+        out.push(cur);
+      } else {
+        if (!cur) {
+          cur = { dt: null, when: '', status: '', remarks: [], idx: out.length };
+          out.push(cur);
+        }
+        cur.remarks.push(t);
+      }
+    });
+    return out;
+  }
+  function hlSortDesc(list) {
+    return list.slice().sort(function(a, b) {
+      if (a.dt && b.dt) return (b.dt - a.dt) || (b.idx - a.idx);
+      if (a.dt) return -1;
+      if (b.dt) return 1;
+      return a.idx - b.idx;
+    });
+  }
+
+  function buildLead(r, i) {
+    const all = parseLeadHistory(r[14]);
+    const history = hlSortDesc(all);
+    const hasDated = all.some(function(e) { return !!e.dt; });
+    const latest = hasDated ? history[0] : (all.length ? all[all.length - 1] : null);
+    const mobile = String(r[4] || '');
+    const spMobile = String(r[11] || '');
+    return {
+      i: i, raw: r, sheetRow: r[15],
+      id: String(r[0] || '').trim(),
+      dateObj: parseLeadDate(r[1]),
+      business: r[2], person: r[3], mobile: mobile, city: r[5], state: r[6], card: r[7],
+      sc: r[8], scRemark: r[9], salesPerson: r[10], spMobile: spMobile, markLink: r[12],
+      history: history, latest: latest,
+      latestStatus: latest ? (latest.status || '(No Status)') : '(No Follow-up)',
+      bucket: latest ? hlBucket(latest.status) : 'none',
+      hay: [r[0], r[2], r[3], r[4], r[5], r[6], r[8], r[9], r[10], r[14]].join(' ').toLowerCase(),
+      digits: (mobile + ' ' + spMobile).replace(/\D/g, '')
+    };
+  }
+
+  /* ---------- load ---------- */
+  function openLeadsTab() {
+    if (!hlUiInit) {
+      if (typeof flatpickr !== 'undefined') {
+        hlDatePicker = flatpickr('#hlDateRange', { mode: 'range', dateFormat: 'd-M-Y', onChange: hlOnDateChange });
+      }
+      hlInitResizers();
+      hlUiInit = true;
+    }
+    hlApplyColWidths();   // re-fit to current screen width
+    if (!hlLoaded) loadHotLeads();
+    else applyLeadFilters();
+  }
+  function loadHotLeads() {
+    if (hlLoading) return;
+    hlLoading = true;
+    showLoading('Loading Hot Leads...', 'Fetching from Master sheet');
+    google.script.run
+      .withSuccessHandler(onLeadsLoaded)
+      .withFailureHandler(function(err) {
+        hlLoading = false;
+        hideLoading();
+        const msg = (err && err.message) ? err.message : String(err);
+        document.getElementById('hlTableBody').innerHTML =
+          '<tr class="empty-row"><td colspan="11" style="color:#c22c4b;font-style:normal;font-weight:600;">Leads load error: ' + escapeHtml(msg) + '</td></tr>';
+        alert('Leads load error: ' + msg);
+      })
+      .getHotLeadsData();
+  }
+  function onLeadsLoaded(jsonStr) {
+    hlLoading = false;
+    hideLoading();
+    let p;
+    try { p = JSON.parse(jsonStr || '{}'); }
+    catch (e) { alert('Leads data parse error: ' + e.message); return; }
+    hlHeaders = p.headers || [];
+    hlMeta = { ssId: p.ssId, gid: p.gid };
+    hlColWidths = Object.assign({}, HL_COL_DEFAULTS, p.colWidths || {});
+    hlApplyColWidths();
+    hlLeads = (p.rows || []).map(buildLead);
+    hlLoaded = true;
+    hlBuildMsUI();
+    applyLeadFilters();
+  }
+
+  /* ---------- multi-select filters ---------- */
+  function hlBuildMsUI() {
+    const holder = document.getElementById('hlMsHolder');
+    let html = '';
+    Object.keys(HL_MS).forEach(function(k) {
+      html +=
+        '<div class="ms-wrap" id="hlMsWrap_' + k + '">' +
+          '<button class="ms-btn" id="hlMsBtn_' + k + '" onclick="hlToggleMs(\'' + k + '\', event)">' +
+            '<span id="hlMsLabel_' + k + '">' + HL_MS[k].label + ' (All)</span><span class="caret">▼</span>' +
+          '</button>' +
+          '<div class="ms-panel" id="hlMsPanel_' + k + '">' +
+            '<div class="ms-actions">' +
+              '<button onclick="hlSelectAll(\'' + k + '\', true)">Select All</button>' +
+              '<button onclick="hlSelectAll(\'' + k + '\', false)">Clear</button>' +
+            '</div>' +
+            '<div id="hlMsList_' + k + '"></div>' +
+          '</div>' +
+        '</div>';
+    });
+    holder.innerHTML = html;
+
+    Object.keys(HL_MS).forEach(function(k) {
+      const vals = [...new Set(hlLeads.map(function(l) { return String(HL_MS[k].get(l) || '').trim(); }).filter(Boolean))]
+        .sort(function(a, b) { return a.localeCompare(b); });
+      [...hlSel[k]].forEach(function(v) { if (vals.indexOf(v) === -1) hlSel[k].delete(v); });
+
+      const list = document.getElementById('hlMsList_' + k);
+      if (!vals.length) {
+        list.innerHTML = '<div style="padding:10px;color:#999;font-size:13px;">No options</div>';
+        return;
+      }
+      vals.forEach(function(v) {
+        const lbl = document.createElement('label');
+        lbl.className = 'ms-item';
+        lbl.innerHTML = '<input type="checkbox" ' + (hlSel[k].has(v) ? 'checked' : '') + ' /><span>' + escapeHtml(v) + '</span>';
+        const inp = lbl.querySelector('input');
+        inp.setAttribute('data-val', v);
+        inp.addEventListener('change', function(e) {
+          if (e.target.checked) hlSel[k].add(v); else hlSel[k].delete(v);
+          hlUpdateMsLabel(k);
+          applyLeadFilters();
+        });
+        list.appendChild(lbl);
+      });
+      hlUpdateMsLabel(k);
+    });
+  }
+  function hlUpdateMsLabel(k) {
+    const el = document.getElementById('hlMsLabel_' + k);
+    if (!el) return;
+    const total = document.querySelectorAll('#hlMsList_' + k + ' input').length;
+    const n = hlSel[k].size;
+    el.innerText = HL_MS[k].label + ((n === 0 || n === total) ? ' (All)' : ' (' + n + ')');
+  }
+  function hlToggleMs(k, ev) {
+    ev.stopPropagation();
+    const panel = document.getElementById('hlMsPanel_' + k);
+    const wasOpen = panel.classList.contains('open');
+    Object.keys(HL_MS).forEach(function(x) {
+      document.getElementById('hlMsPanel_' + x).classList.remove('open');
+      document.getElementById('hlMsBtn_' + x).classList.remove('open');
+    });
+    if (!wasOpen) {
+      panel.classList.add('open');
+      document.getElementById('hlMsBtn_' + k).classList.add('open');
+    }
+  }
+  function hlSelectAll(k, all) {
+    hlSel[k].clear();
+    document.querySelectorAll('#hlMsList_' + k + ' input').forEach(function(inp) {
+      inp.checked = all;
+      if (all) hlSel[k].add(inp.getAttribute('data-val'));
+    });
+    hlUpdateMsLabel(k);
+    applyLeadFilters();
+  }
+  document.addEventListener('click', function(e) {
+    Object.keys(HL_MS).forEach(function(k) {
+      if (document.getElementById('hlMsWrap_' + k) && !e.target.closest('#hlMsWrap_' + k)) {
+        document.getElementById('hlMsPanel_' + k).classList.remove('open');
+        document.getElementById('hlMsBtn_' + k).classList.remove('open');
+      }
+    });
+  });
+
+  /* ---------- date / search / reset ---------- */
+  function hlOnDateChange(sel) {
+    if (sel && sel.length === 2) {
+      const s = new Date(sel[0]); s.setHours(0, 0, 0, 0);
+      const e = new Date(sel[1]); e.setHours(23, 59, 59, 999);
+      hlDateRange = { start: s, end: e };
+    } else if (!sel || sel.length === 0) {
+      hlDateRange = { start: null, end: null };
+    } else {
+      return;
+    }
+    applyLeadFilters();
+  }
+  function clearLeadSearch() {
+    document.getElementById('hlSearch').value = '';
+    applyLeadFilters();
+  }
+  function resetLeadFilters() {
+    document.getElementById('hlSearch').value = '';
+    Object.keys(hlSel).forEach(function(k) { hlSel[k].clear(); });
+    document.querySelectorAll('#hlMsHolder input[type="checkbox"]').forEach(function(i) { i.checked = false; });
+    Object.keys(HL_MS).forEach(function(k) { hlUpdateMsLabel(k); });
+    if (hlDatePicker) hlDatePicker.setDate([], false);
+    hlDateRange = { start: null, end: null };
+    hlSortState = { col: 2, dir: 'desc' };
+    applyLeadFilters();
+  }
+
+  /* ---------- filter + sort ---------- */
+  function getFilteredLeads() {
+    const q = (document.getElementById('hlSearch').value || '').trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, '');
+    return hlLeads.filter(function(l) {
+      if (hlDateRange.start) {
+        if (!l.dateObj || l.dateObj < hlDateRange.start || l.dateObj > hlDateRange.end) return false;
+      }
+      for (const k in HL_MS) {
+        if (hlSel[k].size && !hlSel[k].has(String(HL_MS[k].get(l) || '').trim())) return false;
+      }
+      if (q && l.hay.indexOf(q) === -1 && !(qDigits.length >= 4 && l.digits.indexOf(qDigits) !== -1)) return false;
+      return true;
+    });
+  }
+  const HL_SORT_KEYS = {
+    1: function(l) { return l.id; },
+    2: function(l) { return l.dateObj ? l.dateObj.getTime() : 0; },
+    3: function(l) { return String(l.business || ''); },
+    4: function(l) { return String(l.state || '') + ' ' + String(l.city || ''); },
+    5: function(l) { return String(l.salesPerson || ''); },
+    6: function(l) { return String(l.sc || ''); },
+    7: function(l) { return (l.latest && l.latest.dt) ? l.latest.dt.getTime() : 0; },
+    8: function(l) { return l.history.length; }
+  };
+  function hlApplySort(arr) {
+    const fn = HL_SORT_KEYS[hlSortState.col];
+    if (!fn) return arr;
+    const mult = hlSortState.dir === 'asc' ? 1 : -1;
+    return arr.slice().sort(function(a, b) {
+      const va = fn(a), vb = fn(b);
+      const c = (typeof va === 'number')
+        ? va - vb
+        : String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' });
+      return (c || (a.sheetRow - b.sheetRow)) * mult;
+    });
+  }
+  function onLeadSort(th) {
+    if (hlJustResized || hlResize) return; // ignore click that ends a resize drag
+    toggleSortState(hlSortState, Number(th.getAttribute('data-sort-col')));
+    applyLeadFilters();
+  }
+  function applyLeadFilters() {
+    if (!hlLoaded) return;
+    const q = document.getElementById('hlSearch').value;
+    document.getElementById('hlSearchClear').classList.toggle('visible', q.length > 0);
+    hlFiltered = hlApplySort(getFilteredLeads());
+    hlUpdateStats(hlFiltered);
+    hlRenderTable(hlFiltered);
+  }
+
+  /* ---------- stats + table ---------- */
+  function hlUpdateStats(list) {
+    const now = Date.now();
+    const WEEK = 7 * 86400000;
+    let interested = 0, noresp = 0, stale = 0, none = 0;
+    list.forEach(function(l) {
+      if (l.bucket === 'interested') interested++;
+      if (l.bucket === 'noresp') noresp++;
+      if (l.bucket === 'none') none++;
+      else if (l.latest && l.latest.dt && l.bucket !== 'notint' && (now - l.latest.dt.getTime()) > WEEK) stale++;
+    });
+    document.getElementById('hlStatTotal').innerText      = list.length;
+    document.getElementById('hlStatInterested').innerText = interested;
+    document.getElementById('hlStatNoResp').innerText     = noresp;
+    document.getElementById('hlStatStale').innerText      = stale;
+    document.getElementById('hlStatNone').innerText       = none;
+  }
+  function hlPhoneHtml(m) {
+    const s = String(m || '').trim();
+    if (!s) return '-';
+    const d = hlDigits(s);
+    if (!d) return escapeHtml(s);
+    return '<a class="phone-link" href="tel:+' + d + '" title="Call ' + escapeHtml(s) + '">' + escapeHtml(s) + '</a>';
+  }
+  function hlRenderTable(list) {
+    updateSortIcons('#hlTable', hlSortState);
+    const tb = document.getElementById('hlTableBody');
+    if (!list.length) {
+      tb.innerHTML = '<tr class="empty-row"><td colspan="11">No leads found for the selected filters.</td></tr>';
+      return;
+    }
+    let html = '';
+    list.forEach(function(l, n) {
+      const lt = l.latest;
+      let latestHtml;
+      if (lt) {
+        latestHtml =
+          '<div class="ll-head">' + hlBadge(lt.status || '(No Status)') + '<span class="ll-date">' + escapeHtml(lt.when || '') + '</span></div>' +
+          (lt.remarks.length ? '<div class="ll-remark">' + escapeHtml(lt.remarks.join('\n')) + '</div>' : '');
+      } else {
+        latestHtml = '<span class="lead-status ls-grey">No Follow-up</span>';
+      }
+      const dateTxt = l.dateObj ? formatDate(l.dateObj) : (l.raw[1] || '-');
+      html +=
+        '<tr>' +
+          '<td class="col-sno">' + (n + 1) + '</td>' +
+          '<td class="hl-clip hl-id" title="' + escapeHtml(l.id) + '">' + escapeHtml(l.id || '-') + '</td>' +
+          '<td class="last-billing hl-clip" title="' + escapeHtml(dateTxt) + '">' + escapeHtml(dateTxt) + '</td>' +
+          '<td><strong>' + escapeHtml(l.business || '-') + '</strong>' + (l.person ? '<div class="sub-txt">' + escapeHtml(l.person) + '</div>' : '') + '</td>' +
+          '<td class="hl-wrap">' + hlPhoneHtml(l.mobile) + '</td>' +
+          '<td>' + escapeHtml(l.city || '-') + '<div class="sub-txt">' + escapeHtml(l.state || '') + '</div></td>' +
+          '<td>' + escapeHtml(l.salesPerson || '-') + '</td>' +
+          '<td>' + escapeHtml(l.sc || '-') + '</td>' +
+          '<td>' + latestHtml + '</td>' +
+          '<td style="text-align:center;"><span class="fu-count">' + l.history.length + '</span></td>' +
+          '<td><button class="btn-history" onclick="openLeadDetails(' + l.i + ')">Details</button></td>' +
+        '</tr>';
+    });
+    tb.innerHTML = html;
+  }
+
+  /* ---------- details modal ---------- */
+  function openLeadDetails(i) {
+    const l = hlLeads[i];
+    if (!l) return;
+    document.getElementById('leadModalTitle').innerText = l.business || l.id || 'Lead';
+    const subParts = [l.id, [l.city, l.state].filter(Boolean).join(', '), l.salesPerson ? 'Sales: ' + l.salesPerson : ''];
+    document.getElementById('leadModalSub').innerText = subParts.filter(Boolean).join(' • ');
+
+    const acts = [];
+    const d = hlDigits(l.mobile);
+    if (d) acts.push('<a class="btn-link" href="tel:+' + d + '">📞 Call</a>');
+    if (hlIsUrl(l.card))     acts.push('<a class="btn-link" href="' + escapeHtml(l.card) + '" target="_blank">🪪 Visiting Card</a>');
+    if (hlIsUrl(l.markLink)) acts.push('<a class="btn-link" href="' + escapeHtml(l.markLink) + '" target="_blank">✎ Mark Status</a>');
+    if (hlMeta.ssId && l.sheetRow) {
+      acts.push('<a class="btn-link" href="https://docs.google.com/spreadsheets/d/' + hlMeta.ssId + '/edit#gid=' + hlMeta.gid + '&range=A' + l.sheetRow + '" target="_blank">📄 Open in Sheet</a>');
+    }
+    document.getElementById('leadModalActions').innerHTML = acts.join('');
+
+    let info = '';
+    for (let c = 0; c < 14; c++) {
+      const v = String(l.raw[c] == null ? '' : l.raw[c]).trim();
+      const k = hlHeaders[c] || ('Column ' + String.fromCharCode(65 + c));
+      let val;
+      if (!v) val = '-';
+      else if (c === 1 && l.dateObj) val = formatDate(l.dateObj);
+      else if (hlIsUrl(v)) val = '<a href="' + escapeHtml(v) + '" target="_blank">Open ↗</a>';
+      else val = escapeHtml(v);
+      info += '<div class="lead-info"><div class="k">' + escapeHtml(k) + '</div><div class="v">' + val + '</div></div>';
+    }
+    document.getElementById('leadInfoGrid').innerHTML = info;
+
+    document.getElementById('leadTimelineTitle').innerText = (hlHeaders[14] || 'Status & Remarks') + ' (' + l.history.length + ')';
+    let tl = '';
+    if (!l.history.length) {
+      tl = '<div class="tl-empty">No follow-up recorded yet.</div>';
+    } else {
+      l.history.forEach(function(e) {
+        tl +=
+          '<div class="tl-item' + (e === l.latest ? ' tl-latest' : '') + '">' +
+            '<div class="tl-head">' +
+              '<span class="tl-date">🕒 ' + escapeHtml(e.when || 'Earlier note') +
+                (e.dt ? '<span class="tl-ago">(' + hlAgo(e.dt) + ')</span>' : '') +
+              '</span>' +
+              (e.status ? hlBadge(e.status) : '') +
+            '</div>' +
+            (e.remarks.length ? '<div class="tl-remark">' + escapeHtml(e.remarks.join('\n')) + '</div>' : '') +
+          '</div>';
+      });
+    }
+    document.getElementById('leadTimeline').innerHTML = tl;
+    document.getElementById('leadDetailsModal').style.display = 'block';
+  }
+  function closeLeadModal() { document.getElementById('leadDetailsModal').style.display = 'none'; }
+
+  /* ---------- CSV export ---------- */
+  function exportLeadsCSV() {
+    if (!hlFiltered.length) { alert('No data to export for current filters.'); return; }
+    function h(c) { return hlHeaders[c] || ('Column ' + String.fromCharCode(65 + c)); }
+    const rows = [['#', h(0), h(1), h(2), h(3), h(4), h(5), h(6), h(10), h(8), h(9),
+                   'Latest Status', 'Last Update', 'Latest Remark', 'Follow-ups', 'Full History (Newest First)']];
+    hlFiltered.forEach(function(l, n) {
+      const lt = l.latest;
+      const fullHistory = l.history.map(function(e) {
+        return [e.when, e.status].filter(Boolean).join(' - ') + (e.remarks.length ? '\n' + e.remarks.join('\n') : '');
+      }).join('\n\n');
+      rows.push([
+        n + 1, l.id, l.dateObj ? formatDate(l.dateObj) : l.raw[1], l.business, l.person, l.mobile,
+        l.city, l.state, l.salesPerson, l.sc, l.scRemark,
+        lt ? lt.status : '', lt ? lt.when : '', lt ? lt.remarks.join(' | ') : '', l.history.length,
+        fullHistory
+      ]);
+    });
+    downloadCSV('Hot_Leads_' + dateStamp() + '.csv', rows);
+  }
+</script>
+
+</body>
+</html>

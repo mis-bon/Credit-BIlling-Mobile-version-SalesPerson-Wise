@@ -2,6 +2,10 @@ import type {
   CellValue,
   CreditDealer,
   CreditSelection,
+  HotLead,
+  LeadBucket,
+  LeadHistoryEntry,
+  LeadSelection,
   MainDealer,
   MainSelection,
   SheetRow,
@@ -16,12 +20,14 @@ export const COMPANY_NAME = 'Capital Spindles India Pvt. Ltd.';
 export const DEFAULT_TAB: TabKey = 'overdue';
 export const MAIN_TABS: TabKey[] = ['active', 'all', 'last3', 'last6'];
 export const OVERDUE_DEFAULT_SORT: SortState = {col: 'totalBalance', dir: 'desc'};
+export const LEADS_DEFAULT_SORT: SortState = {col: 'dateObj', dir: 'desc'};
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const HEADERS: Record<ViewKey, {icon: string; title: string; subtitle: string}> = {
   main: {icon: '📊', title: 'Dealers Dashboard', subtitle: 'Billing register & dealer analytics'},
   credit: {icon: '💳', title: 'Credit Billing', subtitle: 'Invoices, payments & outstanding'},
   overdue: {icon: '⏰', title: 'Overdue Payments', subtitle: 'Already past due — follow up now'},
+  leads: {icon: '🔥', title: 'Hot Leads Data', subtitle: 'Dealership enquiries & follow-up history'},
 };
 
 const MAIN_SORT_FIELDS: SortFieldDef[] = [
@@ -45,10 +51,22 @@ const CREDIT_SORT_FIELDS: SortFieldDef[] = [
   {col: 'latestDueDate', label: 'Due Date', type: 'date'},
 ];
 
+const LEADS_SORT_FIELDS: SortFieldDef[] = [
+  {col: 'id', label: 'Prospect ID', type: 'text'},
+  {col: 'dateObj', label: 'Date', type: 'date'},
+  {col: 'business', label: 'Business Name', type: 'text'},
+  {col: 'cityState', label: 'City / State', type: 'text'},
+  {col: 'salesPerson', label: 'Sales Person', type: 'text'},
+  {col: 'sc', label: 'SC', type: 'text'},
+  {col: 'latestTs', label: 'Latest Update', type: 'date'},
+  {col: 'fuCount', label: 'Follow-ups', type: 'num'},
+];
+
 export const SORT_FIELDS: Record<ViewKey, SortFieldDef[]> = {
   main: MAIN_SORT_FIELDS,
   credit: CREDIT_SORT_FIELDS,
   overdue: [...CREDIT_SORT_FIELDS, {col: 'maxDays', label: 'Days Overdue', type: 'num'}],
+  leads: LEADS_SORT_FIELDS,
 };
 
 export function viewOf(tab: TabKey): ViewKey {
@@ -516,6 +534,7 @@ export function exportDashboardCSV(
     last6: 'Last_6_Months',
     credit: 'Credit_Billing',
     overdue: 'Overdue',
+    leads: 'Hot_Leads',
   };
   const filename = `${v === 'main' ? 'Dealers_' : ''}${tagMap[currentTab]}_${dateStamp()}.csv`;
 
@@ -532,3 +551,307 @@ export function exportDashboardCSV(
   setTimeout(() => URL.revokeObjectURL(url), 800);
   return true;
 }
+
+/* ================== HOT INCOMING LEADS ================== */
+const HL_MONTHS: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+const HL_ENTRY_RE =
+  /^(\d{1,2})[-/ ]([A-Za-z]{3})[A-Za-z]*[-/ ](\d{4})\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s*[-\u2013\u2014:]\s*(.*)$/;
+const HL_SEP_RE = /^[\s\-\u2013\u2014_=*.\u00b7\u2022]{3,}$/;
+
+const HL_BUCKET_CLASS: Record<LeadBucket, string> = {
+  interested: 'ls-green',
+  noresp: 'ls-orange',
+  notint: 'ls-red',
+  dealer: 'ls-purple',
+  followup: 'ls-blue',
+  other: 'ls-grey',
+  none: 'ls-grey',
+};
+
+function hlNorm(s: string): string {
+  return String(s || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/(^|\s)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+}
+
+function hlCap(m: string): string {
+  return m.charAt(0).toUpperCase() + m.slice(1, 3).toLowerCase();
+}
+
+export function hlIsUrl(v: CellValue): boolean {
+  const s = String(v || '').trim().toLowerCase();
+  return s.startsWith('http:') || s.startsWith('https:');
+}
+
+export function hlDigits(m: CellValue): string {
+  let d = String(m || '').replace(/\D/g, '');
+  if (d.length === 10) d = '91' + d;
+  return d.length >= 10 ? d : '';
+}
+
+export function hlAgo(dt: Date | null): string {
+  if (!dt) return '';
+  const days = Math.floor((Date.now() - dt.getTime()) / 86400000);
+  if (days < 0) return '';
+  if (days === 0) return 'today';
+  if (days === 1) return '1 day ago';
+  return `${days} days ago`;
+}
+
+export function parseLeadDate(v: CellValue): Date | null {
+  const s = String(v || '').trim();
+  if (!s) return null;
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[A-Za-z]*[-/ ](\d{4})/);
+  if (m && HL_MONTHS[m[2].toLowerCase()] != null) {
+    return new Date(+m[3], HL_MONTHS[m[2].toLowerCase()], +m[1]);
+  }
+  m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  return null;
+}
+
+export function hlBucket(s: string): LeadBucket {
+  const t = String(s || '').toLowerCase().trim();
+  if (!t) return 'other';
+  if (t === '(no follow-up)') return 'none';
+  if (/not\s*interest/.test(t)) return 'notint';
+  if (/interest|order|confirm|convert/.test(t)) return 'interested';
+  if (/not\s*pick|not\s*reach|not\s*connect|no\s*reply|no\s*answer|switch|busy|unreach/.test(t)) return 'noresp';
+  if (/dealer|already/.test(t)) return 'dealer';
+  if (/call\s*back|later|follow|meeting|visit/.test(t)) return 'followup';
+  return 'other';
+}
+
+export function hlBadgeClass(status: string): string {
+  return HL_BUCKET_CLASS[hlBucket(status)] || 'ls-grey';
+}
+
+export function parseLeadHistory(raw: CellValue): LeadHistoryEntry[] {
+  const lines = String(raw || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n');
+  const out: LeadHistoryEntry[] = [];
+  let cur: LeadHistoryEntry | null = null;
+  lines.forEach(line => {
+    const t = line.trim();
+    if (!t) return;
+    if (HL_SEP_RE.test(t)) {
+      cur = null;
+      return;
+    }
+    const m = t.match(HL_ENTRY_RE);
+    if (m) {
+      let h = +m[4];
+      const ap = (m[6] || '').toUpperCase();
+      if (ap === 'PM' && h < 12) h += 12;
+      if (ap === 'AM' && h === 12) h = 0;
+      const mon = HL_MONTHS[m[2].toLowerCase()];
+      cur = {
+        dt: mon == null ? null : new Date(+m[3], mon, +m[1], h, +m[5]),
+        when: `${m[1].padStart(2, '0')}-${hlCap(m[2])}-${m[3]} ${m[4].padStart(2, '0')}:${m[5]}${ap ? ' ' + ap : ''}`,
+        status: hlNorm(m[7]),
+        remarks: [],
+        idx: out.length,
+      };
+      out.push(cur);
+    } else {
+      if (!cur) {
+        cur = {dt: null, when: '', status: '', remarks: [], idx: out.length};
+        out.push(cur);
+      }
+      cur.remarks.push(t);
+    }
+  });
+  return out;
+}
+
+function hlSortDesc(list: LeadHistoryEntry[]): LeadHistoryEntry[] {
+  return list.slice().sort((a, b) => {
+    if (a.dt && b.dt) return b.dt.getTime() - a.dt.getTime() || b.idx - a.idx;
+    if (a.dt) return -1;
+    if (b.dt) return 1;
+    return a.idx - b.idx;
+  });
+}
+
+export function buildAllLeads(rows: SheetRow[]): HotLead[] {
+  return rows.map((r, i) => {
+    const all = parseLeadHistory(r[14]);
+    const history = hlSortDesc(all);
+    const hasDated = all.some(e => !!e.dt);
+    const latest = hasDated ? history[0] : all.length ? all[all.length - 1] : null;
+    const mobile = str(r[4]);
+    const spMobile = str(r[11]);
+    const dateObj = parseLeadDate(r[1]);
+    const city = str(r[5]);
+    const state = str(r[6]);
+    return {
+      i,
+      raw: r,
+      sheetRow: Number(r[15]) || i + 2,
+      id: str(r[0]),
+      dateObj,
+      dateTs: dateObj ? dateObj.getTime() : 0,
+      business: str(r[2]),
+      person: str(r[3]),
+      mobile,
+      city,
+      state,
+      cityState: `${state} ${city}`.trim(),
+      card: str(r[7]),
+      sc: str(r[8]),
+      scRemark: str(r[9]),
+      salesPerson: str(r[10]),
+      spMobile,
+      markLink: str(r[12]),
+      history,
+      latest,
+      latestTs: latest && latest.dt ? latest.dt.getTime() : 0,
+      fuCount: history.length,
+      latestStatus: latest ? latest.status || '(No Status)' : '(No Follow-up)',
+      bucket: latest ? hlBucket(latest.status) : 'none',
+      hay: [r[0], r[2], r[3], r[4], r[5], r[6], r[8], r[9], r[10], r[14]].join(' ').toLowerCase(),
+      digits: `${mobile} ${spMobile}`.replace(/\D/g, ''),
+    };
+  });
+}
+
+export function getLeadsOptions(leads: HotLead[]) {
+  const salesPersonCounts: Record<string, number> = {};
+  leads.forEach(l => {
+    if (!l.salesPerson) return;
+    salesPersonCounts[l.salesPerson] = (salesPersonCounts[l.salesPerson] || 0) + 1;
+  });
+  return {
+    state: uniqSorted(leads.map(l => l.state)),
+    salesPerson: uniqSorted(leads.map(l => l.salesPerson)),
+    salesPersonCounts,
+    sc: uniqSorted(leads.map(l => l.sc)),
+    status: uniqSorted(leads.map(l => l.latestStatus)),
+  };
+}
+
+export function filterAndSortLeads(leads: HotLead[], state: ViewState<LeadSelection>): HotLead[] {
+  const q = state.search.trim().toLowerCase();
+  const qDigits = q.replace(/\D/g, '');
+  const fromDate = state.from ? parseDate(state.from) : null;
+  const toDate = state.to ? parseDate(state.to) : null;
+
+  const filtered = leads.filter(l => {
+    if (fromDate || toDate) {
+      if (!l.dateObj) return false;
+      const x = startOfDay(l.dateObj);
+      if (fromDate && x < fromDate) return false;
+      if (toDate && x > toDate) return false;
+    }
+    if (state.sel.state.size && !state.sel.state.has(l.state)) return false;
+    if (state.sel.salesPerson.size && !state.sel.salesPerson.has(l.salesPerson)) return false;
+    if (state.sel.sc.size && !state.sel.sc.has(l.sc)) return false;
+    if (state.sel.status.size && !state.sel.status.has(l.latestStatus)) return false;
+    if (q && !l.hay.includes(q) && !(qDigits.length >= 4 && l.digits.includes(qDigits))) return false;
+    return true;
+  });
+
+  if (!state.sort.col) return filtered;
+  const f = LEADS_SORT_FIELDS.find(x => x.col === state.sort.col);
+  if (!f) return filtered;
+  const mult = state.sort.dir === 'asc' ? 1 : -1;
+
+  return filtered.slice().sort((a, b) => {
+    let cmp = 0;
+    if (f.col === 'dateObj') {
+      cmp = a.dateTs - b.dateTs;
+    } else if (f.col === 'latestTs') {
+      cmp = a.latestTs - b.latestTs;
+    } else if (f.col === 'fuCount') {
+      cmp = a.fuCount - b.fuCount;
+    } else {
+      const va = String((a as unknown as Record<string, unknown>)[f.col] || '');
+      const vb = String((b as unknown as Record<string, unknown>)[f.col] || '');
+      cmp = va.localeCompare(vb, undefined, {numeric: true, sensitivity: 'base'});
+    }
+    return (cmp || a.sheetRow - b.sheetRow) * mult;
+  });
+}
+
+export function exportLeadsCSV(leads: HotLead[], headers: string[]): boolean {
+  if (!leads.length) return false;
+  const h = (c: number) => headers[c] || `Column ${String.fromCharCode(65 + c)}`;
+  const rows: Array<Array<string | number>> = [
+    [
+      '#',
+      h(0),
+      h(1),
+      h(2),
+      h(3),
+      h(4),
+      h(5),
+      h(6),
+      h(10),
+      h(8),
+      h(9),
+      'Latest Status',
+      'Last Update',
+      'Latest Remark',
+      'Follow-ups',
+      'Full History (Newest First)',
+    ],
+  ];
+
+  leads.forEach((l, n) => {
+    const lt = l.latest;
+    const fullHistory = l.history
+      .map(e => [e.when, e.status].filter(Boolean).join(' - ') + (e.remarks.length ? '\n' + e.remarks.join('\n') : ''))
+      .join('\n\n');
+    rows.push([
+      n + 1,
+      l.id,
+      l.dateObj ? formatDate(l.dateObj) : str(l.raw[1]),
+      l.business,
+      l.person,
+      l.mobile,
+      l.city,
+      l.state,
+      l.salesPerson,
+      l.sc,
+      l.scRemark,
+      lt ? lt.status : '',
+      lt ? lt.when : '',
+      lt ? lt.remarks.join(' | ') : '',
+      l.history.length,
+      fullHistory,
+    ]);
+  });
+
+  const filename = `Hot_Leads_${dateStamp()}.csv`;
+  const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 800);
+  return true;
+}
+

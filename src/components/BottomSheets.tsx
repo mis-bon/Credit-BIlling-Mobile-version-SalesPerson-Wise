@@ -2,6 +2,8 @@ import React, {useEffect, useRef, useState} from 'react';
 import type {
   CreditDealer,
   CreditSelection,
+  HotLead,
+  LeadSelection,
   MainDealer,
   MainSelection,
   SortState,
@@ -14,6 +16,10 @@ import {
   buildReminder,
   fmtMaybeDate,
   formatDate,
+  hlAgo,
+  hlBadgeClass,
+  hlDigits,
+  hlIsUrl,
   inr,
   parseDate,
   str,
@@ -88,6 +94,7 @@ interface FilterSheetProps {
   mainState: ViewState<MainSelection>;
   creditState: ViewState<CreditSelection>;
   overdueState: ViewState<CreditSelection>;
+  leadsState: ViewState<LeadSelection>;
   mainOptions: {
     dealer: string[];
     state: string[];
@@ -101,6 +108,13 @@ interface FilterSheetProps {
     salesPerson: string[];
     salesPersonCounts: Record<string, number>;
   };
+  leadsOptions: {
+    state: string[];
+    salesPerson: string[];
+    salesPersonCounts: Record<string, number>;
+    sc: string[];
+    status: string[];
+  };
   onClose: () => void;
   onReset: () => void;
   onUpdateMain: (updater: (prev: ViewState<MainSelection>) => ViewState<MainSelection>) => void;
@@ -108,6 +122,7 @@ interface FilterSheetProps {
     targetView: 'credit' | 'overdue',
     updater: (prev: ViewState<CreditSelection>) => ViewState<CreditSelection>
   ) => void;
+  onUpdateLeads: (updater: (prev: ViewState<LeadSelection>) => ViewState<LeadSelection>) => void;
 }
 
 export const FilterSheet: React.FC<FilterSheetProps> = ({
@@ -117,12 +132,15 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
   mainState,
   creditState,
   overdueState,
+  leadsState,
   mainOptions,
   creditOptions,
+  leadsOptions,
   onClose,
   onReset,
   onUpdateMain,
   onUpdateCredit,
+  onUpdateLeads,
 }) => {
   const [dealerQuery, setDealerQuery] = useState('');
 
@@ -130,11 +148,20 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
     if (!open) setDealerQuery('');
   }, [open]);
 
-  const currentState = view === 'main' ? mainState : view === 'overdue' ? overdueState : creditState;
+  const currentState =
+    view === 'main'
+      ? mainState
+      : view === 'leads'
+        ? leadsState
+        : view === 'overdue'
+          ? overdueState
+          : creditState;
 
   const updateDate = (patch: {from?: string; to?: string; preset?: string}) => {
     if (view === 'main') {
       onUpdateMain(prev => ({...prev, ...patch}));
+    } else if (view === 'leads') {
+      onUpdateLeads(prev => ({...prev, ...patch}));
     } else {
       onUpdateCredit(view, prev => ({...prev, ...patch}));
     }
@@ -177,6 +204,19 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
   const clearCreditSet = (key: keyof CreditSelection) => {
     const target = view === 'overdue' ? 'overdue' : 'credit';
     onUpdateCredit(target, prev => ({...prev, sel: {...prev.sel, [key]: new Set()}}));
+  };
+
+  const toggleLeadsSet = (key: keyof LeadSelection, val: string) => {
+    onUpdateLeads(prev => {
+      const next = new Set(prev.sel[key]);
+      if (next.has(val)) next.delete(val);
+      else next.add(val);
+      return {...prev, sel: {...prev.sel, [key]: next}};
+    });
+  };
+
+  const clearLeadsSet = (key: keyof LeadSelection) => {
+    onUpdateLeads(prev => ({...prev, sel: {...prev.sel, [key]: new Set()}}));
   };
 
   const presets: Array<[string, string]> = [
@@ -225,17 +265,33 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
   };
 
   const renderSalesPersonFilter = () => {
-    const list = view === 'main' ? mainOptions.salesPerson : creditOptions.salesPerson;
+    const list =
+      view === 'main'
+        ? mainOptions.salesPerson
+        : view === 'leads'
+          ? leadsOptions.salesPerson
+          : creditOptions.salesPerson;
     if (!list.length) return null;
-    const counts = view === 'main' ? mainOptions.salesPersonCounts : creditOptions.salesPersonCounts;
+    const counts =
+      view === 'main'
+        ? mainOptions.salesPersonCounts
+        : view === 'leads'
+          ? leadsOptions.salesPersonCounts
+          : creditOptions.salesPersonCounts;
     const selectedSet =
-      view === 'main' ? mainState.sel.salesPerson : (currentState.sel as CreditSelection).salesPerson;
+      view === 'main'
+        ? mainState.sel.salesPerson
+        : view === 'leads'
+          ? leadsState.sel.salesPerson
+          : (currentState.sel as CreditSelection).salesPerson;
     const handleToggle = (val: string) => {
       if (view === 'main') toggleMainSet('salesPerson', val);
+      else if (view === 'leads') toggleLeadsSet('salesPerson', val);
       else toggleCreditSet('salesPerson', val);
     };
     const handleClear = () => {
       if (view === 'main') clearMainSet('salesPerson');
+      else if (view === 'leads') clearLeadsSet('salesPerson');
       else clearCreditSet('salesPerson');
     };
 
@@ -278,7 +334,13 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
           <div>
             <div className="sheet-title">Filters</div>
             <div className="sheet-sub">
-              {view === 'main' ? 'Dealers dashboard' : view === 'overdue' ? 'Overdue page' : 'Credit billing page'}
+              {view === 'main'
+                ? 'Dealers dashboard'
+                : view === 'overdue'
+                  ? 'Overdue page'
+                  : view === 'leads'
+                    ? 'Hot Leads Data'
+                    : 'Credit billing page'}
             </div>
           </div>
           <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
@@ -292,7 +354,7 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
 
         <div className="f-group">
           <div className="f-label">
-            <span>📅 Billing Date Range</span>
+            <span>{view === 'leads' ? '📅 Lead Date Range' : '📅 Billing Date Range'}</span>
             {(currentState.from || currentState.to) && (
               <button
                 type="button"
@@ -388,6 +450,32 @@ export const FilterSheet: React.FC<FilterSheetProps> = ({
               mainState.sel.status,
               val => toggleMainSet('status', val),
               () => clearMainSet('status')
+            )}
+          </>
+        ) : view === 'leads' ? (
+          <>
+            {renderChipGroup(
+              '🔥 Latest Status',
+              leadsOptions.status.map(x => [x, x]),
+              leadsState.sel.status,
+              val => toggleLeadsSet('status', val),
+              () => clearLeadsSet('status')
+            )}
+
+            {renderChipGroup(
+              '🎯 SC',
+              leadsOptions.sc.map(x => [x, x]),
+              leadsState.sel.sc,
+              val => toggleLeadsSet('sc', val),
+              () => clearLeadsSet('sc')
+            )}
+
+            {renderChipGroup(
+              '🗺️ State',
+              leadsOptions.state.map(x => [x, x]),
+              leadsState.sel.state,
+              val => toggleLeadsSet('state', val),
+              () => clearLeadsSet('state')
             )}
           </>
         ) : (
@@ -493,6 +581,9 @@ interface DetailSheetProps {
   view: ViewKey;
   mainDealer: MainDealer | null;
   creditDealer: CreditDealer | null;
+  hotLead: HotLead | null;
+  leadsHeaders: string[];
+  leadsMeta: {ssId?: string; gid?: number};
   onClose: () => void;
 }
 
@@ -501,6 +592,9 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
   view,
   mainDealer,
   creditDealer,
+  hotLead,
+  leadsHeaders,
+  leadsMeta,
   onClose,
 }) => {
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -509,7 +603,7 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
     if (open && bodyRef.current) {
       bodyRef.current.scrollTop = 0;
     }
-  }, [open, mainDealer, creditDealer]);
+  }, [open, mainDealer, creditDealer, hotLead]);
 
   const miniStat = (cls: string, lbl: string, val: string | number, wide?: boolean) => (
     <div className={`stat ${cls}${wide ? ' wide' : ''}`}>
@@ -677,6 +771,97 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
         </a>
       );
     }
+  } else if (view === 'leads' && hotLead) {
+    title = hotLead.business || hotLead.id || 'Lead';
+    const d = hlDigits(hotLead.mobile);
+    mobile = d ? `+${d}` : hotLead.mobile;
+    const subParts = [
+      hotLead.id,
+      [hotLead.city, hotLead.state].filter(Boolean).join(', '),
+      hotLead.salesPerson ? `Sales: ${hotLead.salesPerson}` : '',
+    ].filter(Boolean);
+    sub = subParts.join(' • ');
+
+    const sheetUrl =
+      leadsMeta.ssId && hotLead.sheetRow
+        ? `https://docs.google.com/spreadsheets/d/${leadsMeta.ssId}/edit#gid=${leadsMeta.gid ?? 0}&range=A${hotLead.sheetRow}`
+        : '';
+
+    content = (
+      <>
+        {(d || hlIsUrl(hotLead.card) || hlIsUrl(hotLead.markLink) || sheetUrl) && (
+          <div className="lead-actions">
+            {d && (
+              <a className="lead-action-btn" href={`tel:+${d}`}>
+                📞 Call
+              </a>
+            )}
+            {hlIsUrl(hotLead.card) && (
+              <a className="lead-action-btn" href={hotLead.card} target="_blank" rel="noopener noreferrer">
+                🪪 Visiting Card
+              </a>
+            )}
+            {hlIsUrl(hotLead.markLink) && (
+              <a className="lead-action-btn" href={hotLead.markLink} target="_blank" rel="noopener noreferrer">
+                ✎ Mark Status
+              </a>
+            )}
+            {sheetUrl && (
+              <a className="lead-action-btn" href={sheetUrl} target="_blank" rel="noopener noreferrer">
+                📄 Open in Sheet
+              </a>
+            )}
+          </div>
+        )}
+
+        <div className="lead-info-grid">
+          {Array.from({length: 14}, (_, c) => {
+            const v = str(hotLead.raw[c]);
+            const k = leadsHeaders[c] || `Column ${String.fromCharCode(65 + c)}`;
+            let valNode: React.ReactNode = '-';
+            if (v) {
+              if (c === 1 && hotLead.dateObj) {
+                valNode = formatDate(hotLead.dateObj);
+              } else if (hlIsUrl(v)) {
+                valNode = (
+                  <a href={v} target="_blank" rel="noopener noreferrer">
+                    Open ↗
+                  </a>
+                );
+              } else {
+                valNode = v;
+              }
+            }
+            return (
+              <div key={c} className="lead-info">
+                <div className="k">{k}</div>
+                <div className="v">{valNode}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="sec-title">{`${leadsHeaders[14] || 'Status & Remarks'} (${hotLead.history.length})`}</div>
+        <div className="timeline">
+          {!hotLead.history.length ? (
+            <div className="tl-empty">No follow-up recorded yet.</div>
+          ) : (
+            hotLead.history.map((e, idx) => (
+              <div key={idx} className={`tl-item${e === hotLead.latest ? ' tl-latest' : ''}`}>
+                <div className="tl-head">
+                  <span className="tl-date">
+                    {`🕒 ${e.when || 'Earlier note'}`}
+                    {e.dt && <span className="tl-ago">{`(${hlAgo(e.dt)})`}</span>}
+                  </span>
+                  {e.status && <span className={`lead-status ${hlBadgeClass(e.status)}`}>{e.status}</span>}
+                </div>
+                {e.remarks.length > 0 && <div className="tl-remark">{e.remarks.join('\n')}</div>}
+              </div>
+            ))
+          )}
+        </div>
+      </>
+    );
   }
 
   return (

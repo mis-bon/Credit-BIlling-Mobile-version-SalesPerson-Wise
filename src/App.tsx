@@ -4,6 +4,9 @@ import {DetailSheet, FilterSheet, SortSheet} from './components/BottomSheets';
 import type {
   CreditDealer,
   CreditSelection,
+  HotLead,
+  HotLeadsResponse,
+  LeadSelection,
   MainDealer,
   MainSelection,
   SheetDataResponse,
@@ -17,16 +20,23 @@ import {
   COMPANY_NAME,
   DEFAULT_TAB,
   HEADERS,
+  LEADS_DEFAULT_SORT,
   OVERDUE_DEFAULT_SORT,
   SORT_FIELDS,
   applySort,
+  buildAllLeads,
   buildCreditAgg,
   buildMainAgg,
   exportDashboardCSV,
+  exportLeadsCSV,
+  filterAndSortLeads,
   filterMainDealers,
   formatDate,
   getCreditOptions,
+  getLeadsOptions,
   getMainOptions,
+  hlAgo,
+  hlBadgeClass,
   inr,
   inrCard,
   inrShort,
@@ -57,6 +67,17 @@ function createCreditState(sort?: SortState): ViewState<CreditSelection> {
   };
 }
 
+function createLeadsState(): ViewState<LeadSelection> {
+  return {
+    search: '',
+    from: '',
+    to: '',
+    preset: '',
+    sort: {...LEADS_DEFAULT_SORT},
+    sel: {state: new Set(), salesPerson: new Set(), sc: new Set(), status: new Set()},
+  };
+}
+
 function pruneSet(set: Set<string>, opts: string[]): Set<string> {
   let changed = false;
   const next = new Set(set);
@@ -75,6 +96,7 @@ const COMPANY_LOGO_URL =
 const NAV_PAGES: Array<{key: TabKey; icon: string; label: string; desc: string}> = [
   {key: 'overdue', icon: '⏰', label: 'Overdue', desc: 'Already past due — follow up now'},
   {key: 'credit', icon: '💳', label: 'Credit Billing', desc: 'Invoices, payments & outstanding'},
+  {key: 'leads', icon: '🔥', label: 'Hot Leads Data', desc: 'Dealership enquiries & follow-up history'},
   {key: 'active', icon: '✅', label: 'Active Dealers', desc: 'Currently active dealers'},
   {key: 'all', icon: '🏢', label: 'All Dealers', desc: 'Complete dealer register'},
   {key: 'last3', icon: '🗓️', label: 'Last 3 Months', desc: 'Billing in last 3 months'},
@@ -84,15 +106,22 @@ const NAV_PAGES: Array<{key: TabKey; icon: string; label: string; desc: string}>
 export default function App() {
   const [globalData, setGlobalData] = useState<SheetRow[]>([]);
   const [globalCreditData, setGlobalCreditData] = useState<SheetRow[]>([]);
+  const [leadsRows, setLeadsRows] = useState<SheetRow[]>([]);
+  const [leadsHeaders, setLeadsHeaders] = useState<string[]>([]);
+  const [leadsMeta, setLeadsMeta] = useState<{ssId?: string; gid?: number}>({});
+
   const [currentTab, setCurrentTab] = useState<TabKey>(DEFAULT_TAB);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+  const [leadsError, setLeadsError] = useState<string | null>(null);
 
   const [mainState, setMainState] = useState<ViewState<MainSelection>>(() => createMainState());
   const [creditState, setCreditState] = useState<ViewState<CreditSelection>>(() => createCreditState());
   const [overdueState, setOverdueState] = useState<ViewState<CreditSelection>>(() =>
     createCreditState({...OVERDUE_DEFAULT_SORT})
   );
+  const [leadsState, setLeadsState] = useState<ViewState<LeadSelection>>(() => createLeadsState());
 
   const [searchInput, setSearchInput] = useState('');
   const [openSheet, setOpenSheet] = useState<'filter' | 'sort' | 'detail' | null>(null);
@@ -100,6 +129,7 @@ export default function App() {
   const [logoFailed, setLogoFailed] = useState(false);
   const [selectedMainDealer, setSelectedMainDealer] = useState<MainDealer | null>(null);
   const [selectedCreditDealer, setSelectedCreditDealer] = useState<CreditDealer | null>(null);
+  const [selectedLead, setSelectedLead] = useState<HotLead | null>(null);
 
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
@@ -214,9 +244,91 @@ export default function App() {
     }
   }, [showToast]);
 
+  const loadHotLeads = useCallback(
+    async (notify = false) => {
+      setLeadsLoading(true);
+      setLeadsError(null);
+      try {
+        let payload: (HotLeadsResponse & {error?: string}) | null = null;
+        try {
+          const res = await fetch('/api/hot-leads');
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const json = (await res.json()) as HotLeadsResponse & {error?: string};
+            if (!res.ok) {
+              throw new Error(json.error || `Request failed (${res.status})`);
+            }
+            payload = json;
+          }
+        } catch {
+          payload = null;
+        }
+
+        if (!payload) {
+          const ssId = '1ylabmqWpF-6NKUdHO8DzUiviE88fvylJt4W6N6M_jUE';
+          const url = `https://docs.google.com/spreadsheets/d/${ssId}/gviz/tq?tqx=out:json&headers=1&sheet=Master`;
+          const r = await fetch(url);
+          if (!r.ok) throw new Error(`Failed to fetch Hot Leads sheet (${r.status})`);
+          const text = await r.text();
+          const m = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
+          if (!m) throw new Error('Unexpected response format for Hot Leads sheet');
+          const parsed = JSON.parse(m[1]) as {
+            table?: {
+              cols?: Array<{label?: string}>;
+              rows?: Array<{c?: Array<{v?: unknown; f?: string} | null>}>;
+            };
+          };
+          const headers = (parsed.table?.cols || []).slice(0, 15).map(c => (c.label || '').trim());
+          const rows = parsed.table?.rows || [];
+          const out: SheetRow[] = [];
+          for (let i = 0; i < rows.length; i++) {
+            const cells = rows[i].c || [];
+            const arr: SheetRow = [];
+            for (let c = 0; c < 15; c++) {
+              const cell = cells[c];
+              const v = cell?.v;
+              if (v == null) {
+                arr.push('');
+              } else if (typeof v === 'string') {
+                const dm = v.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})(?:,\d+,\d+,\d+)?\)$/);
+                arr.push(
+                  dm
+                    ? `${dm[1]}-${String(Number(dm[2]) + 1).padStart(2, '0')}-${String(Number(dm[3])).padStart(2, '0')}`
+                    : v
+                );
+              } else if (cell?.f) {
+                arr.push(cell.f);
+              } else {
+                arr.push(String(v));
+              }
+            }
+            if (!str(arr[0]) && !str(arr[2])) continue;
+            arr.push(i + 2);
+            out.push(arr);
+          }
+          payload = {headers, rows: out, ssId, gid: 0};
+        }
+
+        setLeadsHeaders(payload.headers || []);
+        setLeadsRows(payload.rows || []);
+        setLeadsMeta({ssId: payload.ssId, gid: payload.gid});
+        if (notify && payload.generatedAt) {
+          showToast(`Hot Leads updated: ${payload.generatedAt}`);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setLeadsError(`Error loading Hot Leads: ${msg}`);
+      } finally {
+        setLeadsLoading(false);
+      }
+    },
+    [showToast]
+  );
+
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    loadHotLeads(false);
+  }, [loadData, loadHotLeads]);
 
   useEffect(() => {
     document.body.classList.toggle('theme-overdue', view === 'overdue');
@@ -256,6 +368,8 @@ export default function App() {
     [overdueData]
   );
 
+  const allLeads = useMemo(() => buildAllLeads(leadsRows), [leadsRows]);
+
   const navCounts = useMemo<Record<TabKey, number>>(() => {
     const creditDealersSet = new Set<string>();
     globalCreditData.forEach(r => {
@@ -265,12 +379,13 @@ export default function App() {
     return {
       overdue: overdueCount,
       credit: creditDealersSet.size,
+      leads: allLeads.length,
       active: buildMainAgg(globalData, 'active', '', '').length,
       all: buildMainAgg(globalData, 'all', '', '').length,
       last3: buildMainAgg(globalData, 'last3', '', '').length,
       last6: buildMainAgg(globalData, 'last6', '', '').length,
     };
-  }, [overdueCount, globalCreditData, globalData]);
+  }, [overdueCount, globalCreditData, allLeads.length, globalData]);
 
   // Main dashboard aggregation & options
   const mainAgg = useMemo(
@@ -311,7 +426,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (view === 'main') return;
+    if (view !== 'credit' && view !== 'overdue') return;
     const setter = view === 'overdue' ? setOverdueState : setCreditState;
     setter(prev => {
       const bt = pruneSet(prev.sel.billingType, creditOptions.billingType);
@@ -327,14 +442,42 @@ export default function App() {
   const activeCreditState = view === 'overdue' ? overdueState : creditState;
 
   const creditList = useMemo(() => {
-    if (view === 'main') return [];
+    if (view !== 'credit' && view !== 'overdue') return [];
     const src = view === 'overdue' ? overdueData : globalCreditData;
     const agg = buildCreditAgg(src, activeCreditState, view === 'overdue');
     return applySort(agg, activeCreditState.sort, view);
   }, [view, overdueData, globalCreditData, activeCreditState]);
 
-  const currentState = view === 'main' ? mainState : activeCreditState;
-  const resultListLength = view === 'main' ? mainList.length : creditList.length;
+  // Hot Leads options and filtering/sorting
+  const leadsOptions = useMemo(() => getLeadsOptions(allLeads), [allLeads]);
+
+  useEffect(() => {
+    setLeadsState(prev => {
+      const st = pruneSet(prev.sel.state, leadsOptions.state);
+      const sp = pruneSet(prev.sel.salesPerson, leadsOptions.salesPerson);
+      const sc = pruneSet(prev.sel.sc, leadsOptions.sc);
+      const sta = pruneSet(prev.sel.status, leadsOptions.status);
+      if (
+        st === prev.sel.state &&
+        sp === prev.sel.salesPerson &&
+        sc === prev.sel.sc &&
+        sta === prev.sel.status
+      ) {
+        return prev;
+      }
+      return {...prev, sel: {state: st, salesPerson: sp, sc, status: sta}};
+    });
+  }, [leadsOptions]);
+
+  const leadsList = useMemo(
+    () => (view === 'leads' ? filterAndSortLeads(allLeads, leadsState) : []),
+    [view, allLeads, leadsState]
+  );
+
+  const currentState =
+    view === 'main' ? mainState : view === 'leads' ? leadsState : activeCreditState;
+  const resultListLength =
+    view === 'main' ? mainList.length : view === 'leads' ? leadsList.length : creditList.length;
 
   const activeFilterCount = useMemo(() => {
     let c = 0;
@@ -355,6 +498,8 @@ export default function App() {
         sel: {dealer: new Set(), state: new Set(), status: new Set(), salesPerson: new Set()},
       }));
       setSearchInput('');
+    } else if (viewOf(tab) === 'leads') {
+      setSearchInput(leadsState.search);
     } else {
       const nextSt = tab === 'overdue' ? overdueState : creditState;
       setSearchInput(nextSt.search);
@@ -368,6 +513,8 @@ export default function App() {
     searchTimerRef.current = window.setTimeout(() => {
       if (view === 'main') {
         setMainState(prev => ({...prev, search: val}));
+      } else if (view === 'leads') {
+        setLeadsState(prev => ({...prev, search: val}));
       } else if (view === 'overdue') {
         setOverdueState(prev => ({...prev, search: val}));
       } else {
@@ -381,6 +528,8 @@ export default function App() {
     setSearchInput('');
     if (view === 'main') {
       setMainState(prev => ({...prev, search: ''}));
+    } else if (view === 'leads') {
+      setLeadsState(prev => ({...prev, search: ''}));
     } else if (view === 'overdue') {
       setOverdueState(prev => ({...prev, search: ''}));
     } else {
@@ -393,6 +542,8 @@ export default function App() {
     setSearchInput('');
     if (view === 'main') {
       setMainState(createMainState());
+    } else if (view === 'leads') {
+      setLeadsState(createLeadsState());
     } else if (view === 'overdue') {
       setOverdueState(createCreditState({...OVERDUE_DEFAULT_SORT}));
     } else {
@@ -410,6 +561,8 @@ export default function App() {
 
     if (view === 'main') {
       setMainState(prev => ({...prev, sort: updateSort(prev.sort)}));
+    } else if (view === 'leads') {
+      setLeadsState(prev => ({...prev, sort: updateSort(prev.sort)}));
     } else if (view === 'overdue') {
       setOverdueState(prev => ({...prev, sort: updateSort(prev.sort)}));
     } else {
@@ -418,7 +571,10 @@ export default function App() {
   };
 
   const handleExportCSV = () => {
-    const ok = exportDashboardCSV(currentTab, mainList, creditList);
+    const ok =
+      view === 'leads'
+        ? exportLeadsCSV(leadsList, leadsHeaders)
+        : exportDashboardCSV(currentTab, mainList, creditList);
     if (!ok) {
       showToast('No data to export for current filters.');
     }
@@ -442,6 +598,28 @@ export default function App() {
         {cls: 's-orange', ic: '🧾', lbl: 'Total Invoices', val: inv},
         {cls: 's-purple', ic: '📈', lbl: 'Avg Deal Value', val: inrShort(avg), title: inr(avg)},
         {cls: 's-pink', ic: '✅', lbl: 'Active Dealers', val: active},
+      ];
+    }
+
+    if (view === 'leads') {
+      const now = Date.now();
+      const WEEK = 7 * 86400000;
+      let interested = 0;
+      let noresp = 0;
+      let stale = 0;
+      let none = 0;
+      leadsList.forEach(l => {
+        if (l.bucket === 'interested') interested++;
+        if (l.bucket === 'noresp') noresp++;
+        if (l.bucket === 'none') none++;
+        else if (l.latest && l.latest.dt && l.bucket !== 'notint' && now - l.latest.dt.getTime() > WEEK) stale++;
+      });
+      return [
+        {cls: 's-blue', ic: '🔥', lbl: 'Total Leads', val: leadsList.length},
+        {cls: 's-green', ic: '✅', lbl: 'Interested', val: interested},
+        {cls: 's-orange', ic: '📵', lbl: 'Not Responding', val: noresp},
+        {cls: 's-purple', ic: '⏰', lbl: 'No Update 7+ Days', val: stale},
+        {cls: 's-pink', ic: '🆕', lbl: 'No Follow-up Yet', val: none},
       ];
     }
 
@@ -472,13 +650,15 @@ export default function App() {
       {cls: 's-pink', ic: '⚠️', lbl: 'Outstanding', val: inrShort(bal), title: inr(bal)},
       {cls: 's-purple', ic: '🧾', lbl: 'Total Invoices', val: inv},
     ];
-  }, [view, mainList, creditList]);
+  }, [view, mainList, creditList, leadsList]);
 
   const headerInfo = HEADERS[view];
-  const noun = view === 'overdue' ? 'overdue dealer' : 'dealer';
+  const noun = view === 'leads' ? 'lead' : view === 'overdue' ? 'overdue dealer' : 'dealer';
   const activeSortField = currentState.sort.col
     ? SORT_FIELDS[view].find(x => x.col === currentState.sort.col)
     : null;
+  const isOverlayLoading = view === 'leads' ? leadsLoading : loading;
+  const activeError = view === 'leads' ? leadsError : loadError;
 
   const statusBadge = (status: string) => {
     const s = str(status);
@@ -492,9 +672,17 @@ export default function App() {
 
   const currentPage = NAV_PAGES.find(p => p.key === currentTab) || NAV_PAGES[0];
 
+  const handleRefresh = () => {
+    if (view === 'leads') {
+      loadHotLeads(true);
+    } else {
+      loadData();
+    }
+  };
+
   return (
     <>
-      <div id="loadingOverlay" className={loading ? 'show' : ''}>
+      <div id="loadingOverlay" className={isOverlayLoading ? 'show' : ''}>
         <div className="loading-box">
           <div className="loader-wrap">
             <div className="spinner" />
@@ -511,8 +699,10 @@ export default function App() {
               )}
             </div>
           </div>
-          <div className="loading-text">Loading Data...</div>
-          <div className="loading-sub">Fetching records, please wait</div>
+          <div className="loading-text">{view === 'leads' ? 'Loading Hot Leads...' : 'Loading Data...'}</div>
+          <div className="loading-sub">
+            {view === 'leads' ? 'Fetching from Master sheet' : 'Fetching records, please wait'}
+          </div>
         </div>
       </div>
 
@@ -539,7 +729,7 @@ export default function App() {
           </div>
 
           <div className="appbar-actions">
-            <button type="button" className="icon-btn" onClick={loadData} title="Refresh" aria-label="Refresh">
+            <button type="button" className="icon-btn" onClick={handleRefresh} title="Refresh" aria-label="Refresh">
               <svg
                 viewBox="0 0 24 24"
                 width="20"
@@ -714,10 +904,7 @@ export default function App() {
                 className={`stat ${it.cls}${odd && i === 0 ? ' wide' : ''}`}
                 title={it.title}
               >
-                <div className="lbl">
-                  <span className="ic">{it.ic}</span>
-                  {it.lbl}
-                </div>
+                <div className="lbl">{it.lbl}</div>
                 <div className="val">{String(it.val)}</div>
               </div>
             );
@@ -733,7 +920,9 @@ export default function App() {
               placeholder={
                 view === 'main'
                   ? 'Search dealer, region, state...'
-                  : 'Search dealer, sales person, invoice...'
+                  : view === 'leads'
+                    ? 'Search business, mobile, city, remarks...'
+                    : 'Search dealer, sales person, invoice...'
               }
               autoComplete="off"
               enterKeyHint="search"
@@ -819,10 +1008,10 @@ export default function App() {
         </div>
 
         <section className="list" id="list">
-          {loadError ? (
+          {activeError ? (
             <div className="empty">
               <div className="e-ic">⚠️</div>
-              {loadError}
+              {activeError}
             </div>
           ) : view === 'main' ? (
             mainList.length ? (
@@ -861,6 +1050,63 @@ export default function App() {
               <div className="empty">
                 <div className="e-ic">🔍</div>
                 No data found for this criteria.
+              </div>
+            )
+          ) : view === 'leads' ? (
+            leadsList.length ? (
+              leadsList.map((l, i) => {
+                const lt = l.latest;
+                const dateTxt = l.dateObj ? formatDate(l.dateObj) : str(l.raw[1]) || '-';
+                const loc = [l.city, l.state].filter(Boolean).join(' • ') || '-';
+                return (
+                  <div
+                    key={`${l.sheetRow}-${l.id}-${i}`}
+                    className="card"
+                    onClick={() => {
+                      setSelectedLead(l);
+                      setOpenSheet('detail');
+                    }}
+                  >
+                    <div className="card-top">
+                      <div className="avatar num">{i + 1}</div>
+                      <div className="card-head">
+                        <div className="card-title">{l.business || l.id || '-'}</div>
+                        {l.person && l.person !== 'NA' && <div className="card-meta">{`🧑 ${l.person}`}</div>}
+                        <div className="card-meta hl-id-txt num">{`${l.id || '-'} • 📅 ${dateTxt}`}</div>
+                        <div className="card-meta">{`📍 ${loc}`}</div>
+                        {l.mobile && <div className="card-meta num">{`📞 ${l.mobile}`}</div>}
+                      </div>
+                      <span className={`lead-status ${hlBadgeClass(l.latestStatus)}`}>{l.latestStatus}</span>
+                    </div>
+
+                    <div className="hl-chips-row">
+                      <span className="sp-line">{`👤 ${l.salesPerson || '-'}`}</span>
+                      {l.sc && <span className="hl-sc-pill">{`🎯 ${l.sc}`}</span>}
+                      <span className="hl-fu-pill">{`💬 ${l.history.length} F/U`}</span>
+                    </div>
+
+                    <div className="hl-latest-box">
+                      {lt ? (
+                        <>
+                          <div className="hl-ll-head">
+                            <span className="hl-ll-date">
+                              {`🕒 ${lt.when || 'Earlier note'}`}
+                              {lt.dt ? ` (${hlAgo(lt.dt)})` : ''}
+                            </span>
+                          </div>
+                          {lt.remarks.length > 0 && <div className="hl-ll-remark">{lt.remarks.join('\n')}</div>}
+                        </>
+                      ) : (
+                        <div className="hl-ll-date">No follow-up recorded yet</div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="empty">
+                <div className="e-ic">🔥</div>
+                No leads found for the selected filters.
               </div>
             )
           ) : creditList.length ? (
@@ -945,8 +1191,10 @@ export default function App() {
         mainState={mainState}
         creditState={creditState}
         overdueState={overdueState}
+        leadsState={leadsState}
         mainOptions={mainOptions}
         creditOptions={creditOptions}
+        leadsOptions={leadsOptions}
         onClose={() => setOpenSheet(null)}
         onReset={resetFilters}
         onUpdateMain={setMainState}
@@ -954,6 +1202,7 @@ export default function App() {
           if (targetView === 'overdue') setOverdueState(updater);
           else setCreditState(updater);
         }}
+        onUpdateLeads={setLeadsState}
       />
 
       <SortSheet
@@ -969,6 +1218,9 @@ export default function App() {
         view={view}
         mainDealer={selectedMainDealer}
         creditDealer={selectedCreditDealer}
+        hotLead={selectedLead}
+        leadsHeaders={leadsHeaders}
+        leadsMeta={leadsMeta}
         onClose={() => setOpenSheet(null)}
       />
 
