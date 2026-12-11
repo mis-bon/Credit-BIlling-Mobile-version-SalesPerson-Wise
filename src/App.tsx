@@ -332,6 +332,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.classList.toggle('theme-overdue', view === 'overdue');
+    document.body.classList.toggle('theme-leads', view === 'leads');
     measureAppbar();
   }, [view, measureAppbar]);
 
@@ -708,6 +709,31 @@ export default function App() {
 
       <header className="appbar" id="appbar" ref={appbarRef}>
         <div className="appbar-row">
+          <button
+            type="button"
+            className={`icon-btn ${navOpen ? 'nav-open' : ''}`}
+            onClick={() => setNavOpen(prev => !prev)}
+            title="Pages Menu"
+            aria-label="Pages Menu"
+            aria-expanded={navOpen}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
+            {overdueCount > 0 && <span className="nav-dot-count">{overdueCount}</span>}
+          </button>
+
           <div className="brand">
             <div className="brand-ic">
               {!logoFailed ? (
@@ -744,31 +770,6 @@ export default function App() {
                 <path d="M20 4v5h-5" />
               </svg>
             </button>
-
-            <button
-              type="button"
-              className={`icon-btn ${navOpen ? 'nav-open' : ''}`}
-              onClick={() => setNavOpen(prev => !prev)}
-              title="Pages Menu"
-              aria-label="Pages Menu"
-              aria-expanded={navOpen}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="4" y1="6" x2="20" y2="6" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="18" x2="20" y2="18" />
-              </svg>
-              {overdueCount > 0 && <span className="nav-dot-count">{overdueCount}</span>}
-            </button>
           </div>
         </div>
       </header>
@@ -789,9 +790,9 @@ export default function App() {
               key="nav-drawer"
               className="nav-drawer"
               aria-label="Pages Navigation"
-              initial={{x: '100%'}}
+              initial={{x: '-100%'}}
               animate={{x: 0}}
-              exit={{x: '100%'}}
+              exit={{x: '-100%'}}
               transition={{type: 'spring', stiffness: 320, damping: 32, mass: 0.9}}
               onTouchStart={e => {
                 if (e.touches.length === 1) {
@@ -804,7 +805,7 @@ export default function App() {
                 if (!start || e.changedTouches.length !== 1) return;
                 const dx = e.changedTouches[0].clientX - start.x;
                 const dy = Math.abs(e.changedTouches[0].clientY - start.y);
-                if (dx > 64 && dx > dy * 1.4) {
+                if (dx < -64 && -dx > dy * 1.4) {
                   setNavOpen(false);
                 }
               }}
@@ -849,7 +850,7 @@ export default function App() {
                         type="button"
                         className={`nav-item ${isActive ? 'active' : ''}`}
                         onClick={() => handleTabSelect(p.key)}
-                        initial={{opacity: 0, x: 24}}
+                        initial={{opacity: 0, x: -24}}
                         animate={{opacity: 1, x: 0}}
                         transition={{
                           delay: 0.04 + idx * 0.035,
