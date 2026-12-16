@@ -20,6 +20,15 @@ interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
 }
 
+async function parseApiJson<T>(res: Response): Promise<T> {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new Error(raw.trim().slice(0, 140) || `Server error (${res.status})`);
+  }
+}
+
 export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
   const [users, setUsers] = useState<MobAppUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
@@ -47,7 +56,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
     setUsersError(null);
     try {
       const res = await fetch('/api/auth/users', {cache: 'no-store'});
-      const json = (await res.json()) as {users?: MobAppUser[]; error?: string};
+      const json = await parseApiJson<{users?: MobAppUser[]; error?: string}>(res);
       if (!res.ok || !json.users) {
         throw new Error(json.error || `Failed to load users (${res.status})`);
       }
@@ -118,12 +127,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name: selectedName}),
       });
-      const json = (await res.json()) as {
+      const json = await parseApiJson<{
         success?: boolean;
         message?: string;
         maskedEmail?: string;
         error?: string;
-      };
+      }>(res);
 
       if (seq !== sendSeqRef.current) return;
 
@@ -251,11 +260,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name: selectedName, otp}),
       });
-      const json = (await res.json()) as {
+      const json = await parseApiJson<{
         success?: boolean;
         error?: string;
         user?: {name: string; email: string; maskedEmail: string; type: string};
-      };
+      }>(res);
 
       if (!res.ok || !json.success || !json.user) {
         throw new Error(json.error || 'Invalid or expired OTP.');
