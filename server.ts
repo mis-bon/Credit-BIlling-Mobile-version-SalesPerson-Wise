@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import {fileURLToPath} from 'url';
@@ -9,6 +10,11 @@ const __dirname = path.dirname(__filename);
 const SPREADSHEET_ID = '1an2eMicWAo9nSHfHYhqGHo5WWu9aQwAM_q87Ck8jfug';
 const MAIN_GID = '1515063395'; // Sales Register From_2023
 const CREDIT_GID = '806769477'; // Credit_System
+const MOB_APP_USERS_SHEET = 'Mob_App_Users';
+const STATE_WISE_SHEET = 'Sales_Person_StateWise';
+const DISTRICT_WISE_SHEET = 'Sales_Person_DistrictWise';
+const DEFAULT_APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbw1AiNT68-6EyTe_uMORYUNuprohQo9aR3E9rswkg4WmAbes-LYvbOLn9RcsHd08o2blw/exec';
 const MAIN_COLS = 20;
 const CREDIT_COLS = 19;
 
@@ -217,10 +223,229 @@ function formatGeneratedAt(): string {
   return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }
 
+interface MobAppUserRow {
+  name: string;
+  email: string;
+  type: string;
+}
+
+function maskEmail(email: string): string {
+  const parts = email.split('@');
+  if (parts.length !== 2) return '***';
+  const [local, domain] = parts;
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+async function fetchMobAppUsers(): Promise<MobAppUserRow[]> {
+  const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(MOB_APP_USERS_SHEET)}`;
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'text/csv,text/plain,*/*',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch "${MOB_APP_USERS_SHEET}" (${response.status})`);
+  }
+
+  const csvText = await response.text();
+  if (csvText.trimStart().startsWith('<')) {
+    throw new Error(`Sheet "${MOB_APP_USERS_SHEET}" is not publicly readable`);
+  }
+
+  const parsed = parseCSV(csvText);
+  const users: MobAppUserRow[] = [];
+  for (let i = 1; i < parsed.length; i++) {
+    const row = parsed[i];
+    if (!row || row.length === 0) continue;
+    const name = (row[0] || '').trim();
+    const email = (row[1] || '').trim().toLowerCase();
+    const type = (row[2] || 'User').trim();
+    if (!name || !email) continue;
+    users.push({name, email, type});
+  }
+  return users;
+}
+
+interface AppsScriptResponse {
+  success?: boolean;
+  verified?: boolean;
+  message?: string;
+  error?: string;
+  email?: string;
+}
+
+function getAppsScriptUrl(): string {
+  return (process.env.APPS_SCRIPT_URL || DEFAULT_APPS_SCRIPT_URL).trim();
+}
+
+async function callAppsScript(params: Record<string, string>): Promise<AppsScriptResponse> {
+  const baseUrl = getAppsScriptUrl();
+  if (!baseUrl) {
+    throw new Error('APPS_SCRIPT_URL is not configured on the server.');
+  }
+
+  const target = new URL(baseUrl);
+  Object.entries(params).forEach(([k, v]) => {
+    target.searchParams.set(k, v);
+  });
+
+  const response = await fetch(target.toString(), {
+    method: 'GET',
+    redirect: 'follow',
+    headers: {
+      Accept: 'application/json,text/plain,*/*',
+    },
+  });
+
+  const rawText = await response.text();
+  if (rawText.trimStart().startsWith('<')) {
+    throw new Error(
+      'Apps Script returned an HTML page instead of JSON. Ensure the Web App is deployed with "Who has access: Anyone".'
+    );
+  }
+
+  try {
+    return JSON.parse(rawText) as AppsScriptResponse;
+  } catch {
+    throw new Error(`Unexpected Apps Script response: ${rawText.slice(0, 140)}`);
+  }
+}
+
 async function startServer() {
   const app = express();
   const port = 3000;
   const isProd = process.env.NODE_ENV === 'production';
+
+  app.use(express.json());
+
+  app.get('/api/auth/users', async (_req, res) => {
+    try {
+      const users = await fetchMobAppUsers();
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        users: users.map(u => ({
+          name: u.name,
+          type: u.type,
+          maskedEmail: maskEmail(u.email),
+        })),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Error fetching Mob_App_Users:', message);
+      res.status(500).json({error: message});
+    }
+  });
+
+  app.post('/api/auth/send-otp', async (req, res) => {
+    try {
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      if (!name) {
+        res.status(400).json({success: false, error: 'Please select a user name.'});
+        return;
+      }
+
+      const users = await fetchMobAppUsers();
+      const user = users.find(u => u.name.toLowerCase() === name.toLowerCase());
+      if (!user) {
+        res.status(404).json({success: false, error: 'Selected user was not found in Mob_App_Users.'});
+        return;
+      }
+
+      if (!getAppsScriptUrl()) {
+        res.status(503).json({
+          success: false,
+          error: 'APPS_SCRIPT_URL is not configured on the server. Add your Google Apps Script Web App URL to environment variables.',
+        });
+        return;
+      }
+
+      const result = await callAppsScript({
+        action: 'sendOtp',
+        email: user.email,
+      });
+
+      if (!result.success) {
+        res.status(400).json({
+          success: false,
+          error: result.error || 'Apps Script could not send OTP.',
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        name: user.name,
+        type: user.type,
+        maskedEmail: maskEmail(user.email),
+        message: `6-digit OTP sent to ${maskEmail(user.email)}`,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Error sending OTP:', message);
+      res.status(500).json({success: false, error: message});
+    }
+  });
+
+  app.post('/api/auth/verify-otp', async (req, res) => {
+    try {
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+
+      if (!name) {
+        res.status(400).json({success: false, error: 'Please select a user name.'});
+        return;
+      }
+      if (!/^\d{6}$/.test(otp)) {
+        res.status(400).json({success: false, error: 'Please enter a valid 6-digit OTP.'});
+        return;
+      }
+
+      const users = await fetchMobAppUsers();
+      const user = users.find(u => u.name.toLowerCase() === name.toLowerCase());
+      if (!user) {
+        res.status(404).json({success: false, error: 'Selected user was not found in Mob_App_Users.'});
+        return;
+      }
+
+      if (!getAppsScriptUrl()) {
+        res.status(503).json({
+          success: false,
+          error: 'APPS_SCRIPT_URL is not configured on the server.',
+        });
+        return;
+      }
+
+      const result = await callAppsScript({
+        action: 'verifyOtp',
+        email: user.email,
+        otp,
+      });
+
+      if (!result.success || result.verified === false) {
+        res.status(401).json({
+          success: false,
+          error: result.error || 'Invalid or expired OTP.',
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        user: {
+          name: user.name,
+          email: user.email,
+          maskedEmail: maskEmail(user.email),
+          type: user.type,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Error verifying OTP:', message);
+      res.status(500).json({success: false, error: message});
+    }
+  });
 
   app.get('/api/sheet-data', async (_req, res) => {
     try {
@@ -264,6 +489,70 @@ async function startServer() {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error('Error fetching hot leads data:', message);
+      res.status(500).json({error: message});
+    }
+  });
+
+  app.get('/api/territory-rules', async (_req, res) => {
+    try {
+      const [stateRes, distRes] = await Promise.all([
+        fetch(
+          `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(STATE_WISE_SHEET)}`,
+          {headers: {Accept: 'text/csv,text/plain,*/*'}}
+        ),
+        fetch(
+          `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(DISTRICT_WISE_SHEET)}`,
+          {headers: {Accept: 'text/csv,text/plain,*/*'}}
+        ),
+      ]);
+
+      if (!stateRes.ok) throw new Error(`Failed to fetch "${STATE_WISE_SHEET}" (${stateRes.status})`);
+      if (!distRes.ok) throw new Error(`Failed to fetch "${DISTRICT_WISE_SHEET}" (${distRes.status})`);
+
+      const [stateCsv, distCsv] = await Promise.all([stateRes.text(), distRes.text()]);
+      if (stateCsv.trimStart().startsWith('<')) {
+        throw new Error(`Sheet "${STATE_WISE_SHEET}" is not publicly readable`);
+      }
+      if (distCsv.trimStart().startsWith('<')) {
+        throw new Error(`Sheet "${DISTRICT_WISE_SHEET}" is not publicly readable`);
+      }
+
+      const parsedState = parseCSV(stateCsv);
+      const stateWise = [];
+      for (let i = 1; i < parsedState.length; i++) {
+        const row = parsedState[i];
+        if (!row || row.length === 0) continue;
+        const state = (row[0] || '').trim();
+        const salesPerson = (row[1] || '').trim();
+        const email = (row[2] || '').trim().toLowerCase();
+        const type = (row[4] || '').trim();
+        if (!state) continue;
+        stateWise.push({state, salesPerson, email, type});
+      }
+
+      const parsedDist = parseCSV(distCsv);
+      const districtWise = [];
+      for (let i = 1; i < parsedDist.length; i++) {
+        const row = parsedDist[i];
+        if (!row || row.length === 0) continue;
+        const district = (row[0] || '').trim();
+        const territory = (row[1] || '').trim();
+        const salesPerson = (row[2] || '').trim();
+        const email = (row[3] || '').trim().toLowerCase();
+        const state = (row[5] || '').trim();
+        if (!district || !state) continue;
+        districtWise.push({district, territory, salesPerson, email, state});
+      }
+
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        stateWise,
+        districtWise,
+        generatedAt: formatGeneratedAt(),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Error fetching territory rules:', message);
       res.status(500).json({error: message});
     }
   });

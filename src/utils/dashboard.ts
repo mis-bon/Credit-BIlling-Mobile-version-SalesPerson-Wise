@@ -16,7 +16,7 @@ import type {
   ViewState,
 } from '../types/dashboard';
 
-export const COMPANY_NAME = 'Capital Spindles India Pvt. Ltd.';
+export const COMPANY_NAME = 'Bonhoeffer Machines Private Limited';
 export const DEFAULT_TAB: TabKey = 'overdue';
 export const MAIN_TABS: TabKey[] = ['active', 'all', 'last3', 'last6'];
 export const OVERDUE_DEFAULT_SORT: SortState = {col: 'totalBalance', dir: 'desc'};

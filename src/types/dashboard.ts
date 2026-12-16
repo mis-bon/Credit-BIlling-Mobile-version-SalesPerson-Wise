@@ -150,3 +150,38 @@ export interface HotLeadsResponse {
   generatedAt?: string;
 }
 
+export interface MobAppUser {
+  name: string;
+  type: string;
+  maskedEmail: string;
+}
+
+export interface AuthSession {
+  name: string;
+  email: string;
+  maskedEmail: string;
+  type: string;
+  loggedInAt: string;
+}
+
+export interface StateAssignmentRow {
+  state: string;
+  salesPerson: string;
+  email: string;
+  type: string;
+}
+
+export interface DistrictAssignmentRow {
+  district: string;
+  territory: string;
+  salesPerson: string;
+  email: string;
+  state: string;
+}
+
+export interface TerritoryRulesResponse {
+  stateWise: StateAssignmentRow[];
+  districtWise: DistrictAssignmentRow[];
+  generatedAt?: string;
+}
+

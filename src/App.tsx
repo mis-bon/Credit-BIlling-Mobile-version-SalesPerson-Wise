@@ -1,7 +1,10 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
+import {LogOut} from 'lucide-react';
 import {DetailSheet, FilterSheet, SortSheet} from './components/BottomSheets';
+import {LoginPage} from './components/LoginPage';
 import type {
+  AuthSession,
   CreditDealer,
   CreditSelection,
   HotLead,
@@ -13,9 +16,16 @@ import type {
   SheetRow,
   SortState,
   TabKey,
+  TerritoryRulesResponse,
   ViewKey,
   ViewState,
 } from './types/dashboard';
+import {
+  buildUserTerritoryScope,
+  fetchTerritoryRulesClientFallback,
+  isRecordAllowedByTerritory,
+  isSalesPersonType,
+} from './utils/territory';
 import {
   COMPANY_NAME,
   DEFAULT_TAB,
@@ -105,17 +115,37 @@ const NAV_PAGES: Array<{key: TabKey; icon: string; label: string; desc: string}>
   {key: 'last6', icon: '📆', label: 'Last 6 Months', desc: 'Billing in last 6 months'},
 ];
 
+const AUTH_STORAGE_KEY = 'bonhoeffer_auth_user_v1';
+
+function readStoredAuth(): AuthSession | null {
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
+  const [authUser, setAuthUser] = useState<AuthSession | null>(() => readStoredAuth());
   const [globalData, setGlobalData] = useState<SheetRow[]>([]);
   const [globalCreditData, setGlobalCreditData] = useState<SheetRow[]>([]);
   const [leadsRows, setLeadsRows] = useState<SheetRow[]>([]);
   const [leadsHeaders, setLeadsHeaders] = useState<string[]>([]);
+  const [territoryRules, setTerritoryRules] = useState<TerritoryRulesResponse | null>(null);
 
   const [currentTab, setCurrentTab] = useState<TabKey>(DEFAULT_TAB);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [leadsLoading, setLeadsLoading] = useState(false);
   const [leadsError, setLeadsError] = useState<string | null>(null);
+  const [territoryLoading, setTerritoryLoading] = useState(false);
+  const [territoryError, setTerritoryError] = useState<string | null>(null);
 
   const [mainState, setMainState] = useState<ViewState<MainSelection>>(() => createMainState());
   const [creditState, setCreditState] = useState<ViewState<CreditSelection>>(() => createCreditState());
@@ -325,16 +355,81 @@ export default function App() {
     [showToast]
   );
 
-  useEffect(() => {
-    loadData();
-    loadHotLeads(false);
-  }, [loadData, loadHotLeads]);
+  const loadTerritoryRules = useCallback(async () => {
+    setTerritoryLoading(true);
+    setTerritoryError(null);
+    try {
+      let payload: (TerritoryRulesResponse & {error?: string}) | null = null;
+      try {
+        const res = await fetch('/api/territory-rules');
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json = (await res.json()) as TerritoryRulesResponse & {error?: string};
+          if (!res.ok) {
+            throw new Error(json.error || `Request failed (${res.status})`);
+          }
+          payload = json;
+        }
+      } catch (apiErr) {
+        if (apiErr instanceof Error && !apiErr.message.includes('Unexpected token')) {
+          throw apiErr;
+        }
+      }
+      if (!payload) {
+        payload = await fetchTerritoryRulesClientFallback();
+      }
+      setTerritoryRules(payload);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTerritoryError(`Error loading Territory rules: ${msg}`);
+    } finally {
+      setTerritoryLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    document.body.classList.toggle('theme-overdue', view === 'overdue');
-    document.body.classList.toggle('theme-leads', view === 'leads');
-    measureAppbar();
-  }, [view, measureAppbar]);
+    if (!authUser) return;
+    loadData();
+    loadHotLeads(false);
+    loadTerritoryRules();
+  }, [authUser, loadData, loadHotLeads, loadTerritoryRules]);
+
+  useEffect(() => {
+    document.body.classList.toggle('theme-overdue', Boolean(authUser) && view === 'overdue');
+    document.body.classList.toggle('theme-leads', Boolean(authUser) && view === 'leads');
+    if (authUser) {
+      measureAppbar();
+    }
+  }, [authUser, view, measureAppbar]);
+
+  const handleLoginSuccess = useCallback(
+    (session: AuthSession) => {
+      try {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+      } catch {
+        // ignore storage errors
+      }
+      setAuthUser(session);
+      showToast(`Welcome, ${session.name}!`);
+    },
+    [showToast]
+  );
+
+  const handleLogout = useCallback(() => {
+    try {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setNavOpen(false);
+    setOpenSheet(null);
+    setGlobalData([]);
+    setGlobalCreditData([]);
+    setLeadsRows([]);
+    setTerritoryRules(null);
+    setTerritoryError(null);
+    setAuthUser(null);
+  }, []);
 
   useEffect(() => {
     document.body.style.overflow = openSheet || navOpen ? 'hidden' : '';
@@ -359,9 +454,32 @@ export default function App() {
     };
   }, [measureAppbar]);
 
+  const territoryScope = useMemo(
+    () => buildUserTerritoryScope(authUser, territoryRules),
+    [authUser, territoryRules]
+  );
+
+  const scopedMainData = useMemo(() => {
+    if (territoryScope.unrestricted) return globalData;
+    if (!territoryScope.ready) return [];
+    return globalData.filter(r => isRecordAllowedByTerritory(territoryScope, r[4], r[3], r[5]));
+  }, [globalData, territoryScope]);
+
+  const scopedCreditData = useMemo(() => {
+    if (territoryScope.unrestricted) return globalCreditData;
+    if (!territoryScope.ready) return [];
+    return globalCreditData.filter(r => isRecordAllowedByTerritory(territoryScope, r[12], r[11], r[13]));
+  }, [globalCreditData, territoryScope]);
+
+  const scopedLeadsRows = useMemo(() => {
+    if (territoryScope.unrestricted) return leadsRows;
+    if (!territoryScope.ready) return [];
+    return leadsRows.filter(r => isRecordAllowedByTerritory(territoryScope, r[6], r[5], r[10]));
+  }, [leadsRows, territoryScope]);
+
   const overdueData = useMemo(
-    () => globalCreditData.filter(r => str(r[18]).toLowerCase() === 'overdue'),
-    [globalCreditData]
+    () => scopedCreditData.filter(r => str(r[18]).toLowerCase() === 'overdue'),
+    [scopedCreditData]
   );
 
   const overdueCount = useMemo(
@@ -369,11 +487,11 @@ export default function App() {
     [overdueData]
   );
 
-  const allLeads = useMemo(() => buildAllLeads(leadsRows), [leadsRows]);
+  const allLeads = useMemo(() => buildAllLeads(scopedLeadsRows), [scopedLeadsRows]);
 
   const navCounts = useMemo<Record<TabKey, number>>(() => {
     const creditDealersSet = new Set<string>();
-    globalCreditData.forEach(r => {
+    scopedCreditData.forEach(r => {
       const name = str(r[2]);
       if (name) creditDealersSet.add(name);
     });
@@ -381,17 +499,17 @@ export default function App() {
       overdue: overdueCount,
       credit: creditDealersSet.size,
       leads: allLeads.length,
-      active: buildMainAgg(globalData, 'active', '', '').length,
-      all: buildMainAgg(globalData, 'all', '', '').length,
-      last3: buildMainAgg(globalData, 'last3', '', '').length,
-      last6: buildMainAgg(globalData, 'last6', '', '').length,
+      active: buildMainAgg(scopedMainData, 'active', '', '').length,
+      all: buildMainAgg(scopedMainData, 'all', '', '').length,
+      last3: buildMainAgg(scopedMainData, 'last3', '', '').length,
+      last6: buildMainAgg(scopedMainData, 'last6', '', '').length,
     };
-  }, [overdueCount, globalCreditData, allLeads.length, globalData]);
+  }, [overdueCount, scopedCreditData, allLeads.length, scopedMainData]);
 
   // Main dashboard aggregation & options
   const mainAgg = useMemo(
-    () => buildMainAgg(globalData, currentTab, mainState.from, mainState.to),
-    [globalData, currentTab, mainState.from, mainState.to]
+    () => buildMainAgg(scopedMainData, currentTab, mainState.from, mainState.to),
+    [scopedMainData, currentTab, mainState.from, mainState.to]
   );
 
   const mainOptions = useMemo(() => getMainOptions(mainAgg), [mainAgg]);
@@ -422,8 +540,8 @@ export default function App() {
 
   // Credit & Overdue options and aggregation
   const creditOptions = useMemo(
-    () => getCreditOptions(view === 'overdue' ? overdueData : globalCreditData),
-    [view, overdueData, globalCreditData]
+    () => getCreditOptions(view === 'overdue' ? overdueData : scopedCreditData),
+    [view, overdueData, scopedCreditData]
   );
 
   useEffect(() => {
@@ -444,10 +562,10 @@ export default function App() {
 
   const creditList = useMemo(() => {
     if (view !== 'credit' && view !== 'overdue') return [];
-    const src = view === 'overdue' ? overdueData : globalCreditData;
+    const src = view === 'overdue' ? overdueData : scopedCreditData;
     const agg = buildCreditAgg(src, activeCreditState, view === 'overdue');
     return applySort(agg, activeCreditState.sort, view);
-  }, [view, overdueData, globalCreditData, activeCreditState]);
+  }, [view, overdueData, scopedCreditData, activeCreditState]);
 
   // Hot Leads options and filtering/sorting
   const leadsOptions = useMemo(() => getLeadsOptions(allLeads), [allLeads]);
@@ -658,8 +776,9 @@ export default function App() {
   const activeSortField = currentState.sort.col
     ? SORT_FIELDS[view].find(x => x.col === currentState.sort.col)
     : null;
-  const isOverlayLoading = view === 'leads' ? leadsLoading : loading;
-  const activeError = view === 'leads' ? leadsError : loadError;
+  const isSalesPerson = isSalesPersonType(authUser?.type);
+  const isOverlayLoading = (view === 'leads' ? leadsLoading : loading) || (isSalesPerson && territoryLoading);
+  const activeError = (isSalesPerson ? territoryError : null) || (view === 'leads' ? leadsError : loadError);
 
   const statusBadge = (status: string) => {
     const s = str(status);
@@ -674,12 +793,17 @@ export default function App() {
   const currentPage = NAV_PAGES.find(p => p.key === currentTab) || NAV_PAGES[0];
 
   const handleRefresh = () => {
+    loadTerritoryRules();
     if (view === 'leads') {
       loadHotLeads(true);
     } else {
       loadData();
     }
   };
+
+  if (!authUser) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
 
   return (
     <>
@@ -889,6 +1013,23 @@ export default function App() {
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="nav-drawer-foot">
+                <div className="nav-user-card">
+                  <div className="nav-user-avatar">{authUser.name.slice(0, 1).toUpperCase()}</div>
+                  <div className="nav-user-meta">
+                    <div className="nav-user-name">{authUser.name}</div>
+                    <div className="nav-user-sub">{`${authUser.type} • ${authUser.maskedEmail}`}</div>
+                    <div className="nav-user-scope" title={territoryScope.summaryLabel}>
+                      {territoryScope.unrestricted ? '🌐 All States Access' : `📍 ${territoryScope.summaryLabel}`}
+                    </div>
+                  </div>
+                </div>
+                <button type="button" className="nav-logout-btn" onClick={handleLogout}>
+                  <LogOut size={16} />
+                  <span>Sign Out</span>
+                </button>
               </div>
             </motion.aside>
           </>
