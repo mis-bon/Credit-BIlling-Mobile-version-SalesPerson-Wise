@@ -15,6 +15,21 @@ import {COMPANY_NAME} from '../utils/dashboard';
 const COMPANY_LOGO_URL =
   'https://istibrmttwqwobvjepwh.supabase.co/storage/v1/object/public/Banner/Glossy%20Green%20Bull%20B%20Logo.png';
 
+const LOGIN_PRODUCTS: Array<{id: string; name: string; theme: 'green' | 'blue'; src: string}> = [
+  {id: 'sprayer-green', name: 'Power Sprayer', theme: 'green', src: '/src/assets/images/prod_sprayer_green.jpg'},
+  {id: 'water-pump-blue', name: 'Water Pump', theme: 'blue', src: '/src/assets/images/prod_water_pump_blue.jpg'},
+  {id: 'power-tiller-green', name: 'Power Tiller', theme: 'green', src: '/src/assets/images/prod_power_tiller_green.jpg'},
+  {id: 'engine-pump-blue', name: 'Engine Pump', theme: 'blue', src: '/src/assets/images/prod_engine_pump_blue.jpg'},
+  {id: 'chainsaw-green', name: 'Chainsaw', theme: 'green', src: '/src/assets/images/prod_chainsaw_green.jpg'},
+  {id: 'brush-cutter-blue', name: 'Brush Cutter', theme: 'blue', src: '/src/assets/images/prod_brush_cutter_blue.jpg'},
+  {id: 'sprayer-blue', name: 'Power Sprayer', theme: 'blue', src: '/src/assets/images/prod_sprayer_blue.jpg'},
+  {id: 'water-pump-green', name: 'Water Pump', theme: 'green', src: '/src/assets/images/prod_water_pump_green.jpg'},
+  {id: 'power-tiller-blue', name: 'Power Tiller', theme: 'blue', src: '/src/assets/images/prod_power_tiller_blue.jpg'},
+  {id: 'engine-pump-green', name: 'Engine Pump', theme: 'green', src: '/src/assets/images/prod_engine_pump_green.jpg'},
+  {id: 'chainsaw-blue', name: 'Chainsaw', theme: 'blue', src: '/src/assets/images/prod_chainsaw_blue.jpg'},
+  {id: 'brush-cutter-green', name: 'Brush Cutter', theme: 'green', src: '/src/assets/images/prod_brush_cutter_green.jpg'},
+];
+
 interface LoginPageProps {
   onLoginSuccess: (session: AuthSession) => void;
 }
@@ -554,8 +569,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
             )}
           </form>
 
-          <div className="login-foot">
-            <span>@2026 Bonhoeffer Machines. All rights reserved</span>
+          <div className="login-bottom-wrap">
+            <div className="login-products-showcase">
+              <div className="login-products-caption">
+                <span className="login-products-tag">Bonhoeffer &amp; Mechnova Range</span>
+              </div>
+
+              <div className="login-products-marquee" aria-label="Bonhoeffer and Mechnova products">
+                <div className="login-products-track">
+                  <div className="login-products-set">
+                    {LOGIN_PRODUCTS.map(item => (
+                      <div key={item.id} className={`login-product-card theme-${item.theme}`} title={item.name}>
+                        <img src={item.src} alt={item.name} referrerPolicy="no-referrer" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="login-products-set" aria-hidden="true">
+                    {LOGIN_PRODUCTS.map(item => (
+                      <div key={`${item.id}-dup`} className={`login-product-card theme-${item.theme}`}>
+                        <img src={item.src} alt="" referrerPolicy="no-referrer" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="login-foot">
+              <span>@2026 Bonhoeffer Machines. All rights reserved</span>
+            </div>
           </div>
         </div>
       </motion.div>
