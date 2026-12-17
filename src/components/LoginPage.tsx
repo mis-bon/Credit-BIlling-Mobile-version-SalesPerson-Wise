@@ -7,7 +7,6 @@ import {
   Mail,
   RefreshCw,
   Send,
-  ShieldCheck,
   User,
 } from 'lucide-react';
 import type {AuthSession, MobAppUser} from '../types/dashboard';
@@ -313,7 +312,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
               )}
             </div>
             <div className="login-brand-text">
-              <span className="login-brand-name">BONHOEFFER</span>
+              <span className="login-brand-name">Bonhoeffer | Mechnova</span>
               <span className="login-brand-sub">{COMPANY_NAME}</span>
             </div>
           </div>
@@ -556,8 +555,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({onLoginSuccess}) => {
           </form>
 
           <div className="login-foot">
-            <ShieldCheck size={14} />
-            <span>Authorized Mob_App_Users • OTP valid for 5 mins</span>
+            <span>@2026 Bonhoeffer Machines. All rights reserved</span>
           </div>
         </div>
       </motion.div>

@@ -873,7 +873,7 @@ export default function App() {
               )}
             </div>
             <div style={{minWidth: 0}}>
-              <div className="app-title">Bonhoeffer Credit Billing</div>
+              <div className="app-title">Bonhoeffer | Mechnova</div>
               <div className="app-sub">{`${currentPage.icon} ${currentPage.label} • ${currentPage.desc}`}</div>
             </div>
           </div>
@@ -948,7 +948,7 @@ export default function App() {
                     )}
                   </div>
                   <div style={{minWidth: 0}}>
-                    <div className="nav-drawer-title">Bonhoeffer Credit Billing</div>
+                    <div className="nav-drawer-title">Bonhoeffer | Mechnova</div>
                     <div className="nav-drawer-sub">{COMPANY_NAME}</div>
                   </div>
                 </div>

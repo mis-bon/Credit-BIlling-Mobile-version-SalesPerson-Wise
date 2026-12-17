@@ -2132,10 +2132,13 @@ main {
   min-width: 0;
 }
 .login-brand-name {
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.03em;
   color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .login-brand-sub {
   font-size: 11px;
