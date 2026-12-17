@@ -28,6 +28,12 @@ export function isSalesPersonType(type: string | undefined): boolean {
     .toLowerCase() === 'sales person';
 }
 
+export function isDeveloperType(type: string | undefined): boolean {
+  return String(type || '')
+    .trim()
+    .toLowerCase() === 'developer';
+}
+
 export function normPlace(v: CellValue): string {
   return String(v ?? '')
     .toLowerCase()
@@ -283,4 +289,46 @@ export async function fetchTerritoryRulesClientFallback(): Promise<TerritoryRule
   }
 
   return {stateWise, districtWise};
+}
+
+function maskEmailSimple(email: string): string {
+  const parts = email.split('@');
+  if (parts.length !== 2) return '***';
+  const [local, domain] = parts;
+  return `${local.slice(0, Math.min(2, local.length))}***@${domain}`;
+}
+
+export async function fetchSwitchUsersClientFallback(developerName: string): Promise<AuthSession[]> {
+  const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent('Mob_App_Users')}`;
+  const txt = await (await fetch(url)).text();
+  const m = txt.match(/setResponse\(([\s\S]+)\);?\s*$/);
+  if (!m) throw new Error('Unable to load "Mob_App_Users" from Google Sheets');
+  const json = JSON.parse(m[1]) as {
+    table?: {rows?: Array<{c?: Array<{v?: unknown; f?: string} | null>}>};
+  };
+  const rows = json.table?.rows || [];
+  const list: AuthSession[] = [];
+  const nowIso = new Date().toISOString();
+  for (const row of rows) {
+    const cells = row.c || [];
+    const name = String(cells[0]?.f ?? cells[0]?.v ?? '').trim();
+    const email = String(cells[1]?.f ?? cells[1]?.v ?? '')
+      .trim()
+      .toLowerCase();
+    const type = String(cells[2]?.f ?? cells[2]?.v ?? 'User').trim();
+    if (!name || !email) continue;
+    list.push({
+      name,
+      email,
+      maskedEmail: maskEmailSimple(email),
+      type,
+      loggedInAt: nowIso,
+    });
+  }
+
+  const requester = list.find(u => u.name.toLowerCase() === developerName.trim().toLowerCase());
+  if (!requester || !isDeveloperType(requester.type)) {
+    throw new Error('Only Developer accounts can switch user views.');
+  }
+  return list;
 }

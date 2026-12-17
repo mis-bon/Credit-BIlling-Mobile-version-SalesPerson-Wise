@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import type {
+  AuthSession,
   CreditDealer,
   CreditSelection,
   HotLead,
@@ -7,9 +8,11 @@ import type {
   MainDealer,
   MainSelection,
   SortState,
+  TerritoryRulesResponse,
   ViewKey,
   ViewState,
 } from '../types/dashboard';
+import {buildUserTerritoryScope, isSalesPersonType} from '../utils/territory';
 import {
   SORT_FIELDS,
   applyDatePreset,
@@ -879,6 +882,156 @@ export const DetailSheet: React.FC<DetailSheetProps> = ({
       </div>
 
       {footer && <div className="sheet-foot">{footer}</div>}
+    </SwipeSheet>
+  );
+};
+
+interface SwitchUserSheetProps {
+  open: boolean;
+  developerUser: AuthSession;
+  switchedUser: AuthSession | null;
+  users: AuthSession[];
+  loading: boolean;
+  error: string | null;
+  territoryRules: TerritoryRulesResponse | null;
+  onSelectUser: (user: AuthSession | null) => void;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+export const SwitchUserSheet: React.FC<SwitchUserSheetProps> = ({
+  open,
+  developerUser,
+  switchedUser,
+  users,
+  loading,
+  error,
+  territoryRules,
+  onSelectUser,
+  onRetry,
+  onClose,
+}) => {
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    if (open) setSearch('');
+  }, [open]);
+
+  const q = search.trim().toLowerCase();
+  const candidates = users.filter(u => {
+    if (u.name.toLowerCase() === developerUser.name.toLowerCase()) return false;
+    if (!q) return true;
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.type.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <SwipeSheet id="switchUserSheet" open={open} tall onClose={onClose}>
+      <div className="sheet-grab">
+        <div className="sheet-handle" />
+        <div className="sheet-head">
+          <div style={{minWidth: 0}}>
+            <div className="sheet-title">Switch User View</div>
+            <div className="sheet-sub">
+              Preview exact dashboard data visible to any Mob_App_Users account
+            </div>
+          </div>
+          <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div className="sheet-body">
+        <button
+          type="button"
+          className={`switch-user-row dev-home ${!switchedUser ? 'active' : ''}`}
+          onClick={() => onSelectUser(null)}
+        >
+          <div className="switch-user-avatar dev">{developerUser.name.slice(0, 1).toUpperCase()}</div>
+          <div className="switch-user-info">
+            <div className="switch-user-top">
+              <span className="switch-user-name">{developerUser.name}</span>
+              <span className="switch-role-tag dev">{developerUser.type}</span>
+            </div>
+            <div className="switch-user-scope">🌐 All States Access (Default Developer View)</div>
+          </div>
+          <span className="switch-user-state">{!switchedUser ? 'Active' : 'Reset'}</span>
+        </button>
+
+        <div className="switch-search-wrap">
+          <input
+            type="text"
+            className="switch-search-input"
+            placeholder="Search user name, email, or role..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            autoComplete="off"
+          />
+          {search && (
+            <button
+              type="button"
+              className="switch-search-clr"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {loading && !users.length ? (
+          <div className="switch-empty">Loading Mob_App_Users...</div>
+        ) : error && !users.length ? (
+          <div className="switch-error-box">
+            <div>{error}</div>
+            <button type="button" className="btn-reset" onClick={onRetry}>
+              Retry
+            </button>
+          </div>
+        ) : candidates.length === 0 ? (
+          <div className="switch-empty">No matching user found.</div>
+        ) : (
+          <div className="switch-user-list">
+            {candidates.map(u => {
+              const isSelected = switchedUser?.name.toLowerCase() === u.name.toLowerCase();
+              const scope = buildUserTerritoryScope(u, territoryRules);
+              const isSp = isSalesPersonType(u.type);
+              const hasWarning = isSp && scope.ready && scope.summaryLabel === 'No assigned territory';
+              return (
+                <button
+                  key={`${u.name}-${u.email}`}
+                  type="button"
+                  className={`switch-user-row ${isSelected ? 'active' : ''}`}
+                  onClick={() => onSelectUser(u)}
+                >
+                  <div className="switch-user-avatar">{u.name.slice(0, 1).toUpperCase()}</div>
+                  <div className="switch-user-info">
+                    <div className="switch-user-top">
+                      <span className="switch-user-name">{u.name}</span>
+                      <span className={`switch-role-tag ${isSp ? 'sp' : 'dev'}`}>{u.type}</span>
+                    </div>
+                    <div className="switch-user-email">{u.email}</div>
+                    <div className={`switch-user-scope ${hasWarning ? 'warn' : ''}`}>
+                      {scope.unrestricted
+                        ? '🌐 All States Access'
+                        : !scope.ready
+                          ? '⏳ Loading territory rules...'
+                          : hasWarning
+                            ? '⚠️ No assigned territory found in StateWise/DistrictWise'
+                            : `📍 ${scope.summaryLabel}`}
+                    </div>
+                  </div>
+                  <span className="switch-user-state">{isSelected ? 'Viewing' : 'Preview ›'}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </SwipeSheet>
   );
 };

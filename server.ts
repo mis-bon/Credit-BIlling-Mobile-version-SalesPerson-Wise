@@ -338,6 +338,37 @@ async function startServer() {
     }
   });
 
+  app.get('/api/auth/switch-users', async (req, res) => {
+    try {
+      const asName = typeof req.query?.as === 'string' ? req.query.as.trim() : '';
+      if (!asName) {
+        res.status(400).json({error: 'Developer name is required.'});
+        return;
+      }
+
+      const users = await fetchMobAppUsers();
+      const requester = users.find(u => u.name.toLowerCase() === asName.toLowerCase());
+      if (!requester || requester.type.trim().toLowerCase() !== 'developer') {
+        res.status(403).json({error: 'Only Developer accounts can switch user views.'});
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        users: users.map(u => ({
+          name: u.name,
+          email: u.email,
+          maskedEmail: maskEmail(u.email),
+          type: u.type,
+        })),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('Error fetching switch users:', message);
+      res.status(500).json({error: message});
+    }
+  });
+
   app.post('/api/auth/send-otp', async (req, res) => {
     try {
       const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';

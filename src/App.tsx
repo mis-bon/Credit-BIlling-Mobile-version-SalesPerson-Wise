@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {AnimatePresence, motion} from 'motion/react';
-import {LogOut} from 'lucide-react';
-import {DetailSheet, FilterSheet, SortSheet} from './components/BottomSheets';
+import {ArrowLeftRight, LogOut, Users} from 'lucide-react';
+import {DetailSheet, FilterSheet, SortSheet, SwitchUserSheet} from './components/BottomSheets';
 import {LoginPage} from './components/LoginPage';
 import type {
   AuthSession,
@@ -22,7 +22,9 @@ import type {
 } from './types/dashboard';
 import {
   buildUserTerritoryScope,
+  fetchSwitchUsersClientFallback,
   fetchTerritoryRulesClientFallback,
+  isDeveloperType,
   isRecordAllowedByTerritory,
   isSalesPersonType,
 } from './utils/territory';
@@ -139,6 +141,11 @@ export default function App() {
   const [leadsHeaders, setLeadsHeaders] = useState<string[]>([]);
   const [territoryRules, setTerritoryRules] = useState<TerritoryRulesResponse | null>(null);
 
+  const [switchedUser, setSwitchedUser] = useState<AuthSession | null>(null);
+  const [switchUsers, setSwitchUsers] = useState<AuthSession[]>([]);
+  const [switchUsersLoading, setSwitchUsersLoading] = useState(false);
+  const [switchUsersError, setSwitchUsersError] = useState<string | null>(null);
+
   const [currentTab, setCurrentTab] = useState<TabKey>(DEFAULT_TAB);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -155,7 +162,7 @@ export default function App() {
   const [leadsState, setLeadsState] = useState<ViewState<LeadSelection>>(() => createLeadsState());
 
   const [searchInput, setSearchInput] = useState('');
-  const [openSheet, setOpenSheet] = useState<'filter' | 'sort' | 'detail' | null>(null);
+  const [openSheet, setOpenSheet] = useState<'filter' | 'sort' | 'detail' | 'switchUser' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const [selectedMainDealer, setSelectedMainDealer] = useState<MainDealer | null>(null);
@@ -387,12 +394,64 @@ export default function App() {
     }
   }, []);
 
+  const isDeveloper = isDeveloperType(authUser?.type);
+  const effectiveUser = isDeveloper && switchedUser ? switchedUser : authUser;
+
+  const loadSwitchUsers = useCallback(async () => {
+    if (!authUser || !isDeveloperType(authUser.type)) return;
+    setSwitchUsersLoading(true);
+    setSwitchUsersError(null);
+    try {
+      let list: AuthSession[] | null = null;
+      try {
+        const res = await fetch(`/api/auth/switch-users?as=${encodeURIComponent(authUser.name)}`, {
+          cache: 'no-store',
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json = (await res.json()) as {
+            users?: Array<{name: string; email: string; maskedEmail: string; type: string}>;
+            error?: string;
+          };
+          if (!res.ok) {
+            throw new Error(json.error || `Request failed (${res.status})`);
+          }
+          if (json.users) {
+            const nowIso = new Date().toISOString();
+            list = json.users.map(u => ({
+              name: u.name,
+              email: u.email,
+              maskedEmail: u.maskedEmail,
+              type: u.type,
+              loggedInAt: nowIso,
+            }));
+          }
+        }
+      } catch (apiErr) {
+        if (apiErr instanceof Error && !apiErr.message.includes('Unexpected token')) {
+          throw apiErr;
+        }
+      }
+      if (!list) {
+        list = await fetchSwitchUsersClientFallback(authUser.name);
+      }
+      setSwitchUsers(list);
+    } catch (err) {
+      setSwitchUsersError(err instanceof Error ? err.message : 'Unable to load Mob_App_Users.');
+    } finally {
+      setSwitchUsersLoading(false);
+    }
+  }, [authUser]);
+
   useEffect(() => {
     if (!authUser) return;
     loadData();
     loadHotLeads(false);
     loadTerritoryRules();
-  }, [authUser, loadData, loadHotLeads, loadTerritoryRules]);
+    if (isDeveloperType(authUser.type)) {
+      loadSwitchUsers();
+    }
+  }, [authUser, loadData, loadHotLeads, loadTerritoryRules, loadSwitchUsers]);
 
   useEffect(() => {
     document.body.classList.toggle('theme-overdue', Boolean(authUser) && view === 'overdue');
@@ -409,6 +468,7 @@ export default function App() {
       } catch {
         // ignore storage errors
       }
+      setSwitchedUser(null);
       setAuthUser(session);
       showToast(`Welcome, ${session.name}!`);
     },
@@ -423,6 +483,9 @@ export default function App() {
     }
     setNavOpen(false);
     setOpenSheet(null);
+    setSwitchedUser(null);
+    setSwitchUsers([]);
+    setSwitchUsersError(null);
     setGlobalData([]);
     setGlobalCreditData([]);
     setLeadsRows([]);
@@ -430,6 +493,23 @@ export default function App() {
     setTerritoryError(null);
     setAuthUser(null);
   }, []);
+
+  const handleSelectSwitchUser = useCallback(
+    (target: AuthSession | null) => {
+      setSwitchedUser(target);
+      setSelectedMainDealer(null);
+      setSelectedCreditDealer(null);
+      setSelectedLead(null);
+      setOpenSheet(null);
+      setNavOpen(false);
+      if (target) {
+        showToast(`Previewing as ${target.name} (${target.type})`);
+      } else if (authUser) {
+        showToast(`Back to ${authUser.name} (${authUser.type})`);
+      }
+    },
+    [authUser, showToast]
+  );
 
   useEffect(() => {
     document.body.style.overflow = openSheet || navOpen ? 'hidden' : '';
@@ -455,8 +535,8 @@ export default function App() {
   }, [measureAppbar]);
 
   const territoryScope = useMemo(
-    () => buildUserTerritoryScope(authUser, territoryRules),
-    [authUser, territoryRules]
+    () => buildUserTerritoryScope(effectiveUser, territoryRules),
+    [effectiveUser, territoryRules]
   );
 
   const scopedMainData = useMemo(() => {
@@ -776,7 +856,7 @@ export default function App() {
   const activeSortField = currentState.sort.col
     ? SORT_FIELDS[view].find(x => x.col === currentState.sort.col)
     : null;
-  const isSalesPerson = isSalesPersonType(authUser?.type);
+  const isSalesPerson = isSalesPersonType(effectiveUser?.type);
   const isOverlayLoading = (view === 'leads' ? leadsLoading : loading) || (isSalesPerson && territoryLoading);
   const activeError = (isSalesPerson ? territoryError : null) || (view === 'leads' ? leadsError : loadError);
 
@@ -794,6 +874,9 @@ export default function App() {
 
   const handleRefresh = () => {
     loadTerritoryRules();
+    if (isDeveloper) {
+      loadSwitchUsers();
+    }
     if (view === 'leads') {
       loadHotLeads(true);
     } else {
@@ -879,6 +962,23 @@ export default function App() {
           </div>
 
           <div className="appbar-actions">
+            {isDeveloper && (
+              <button
+                type="button"
+                className={`icon-btn ${switchedUser ? 'switch-live' : ''}`}
+                onClick={() => {
+                  if (!switchUsers.length && !switchUsersLoading) {
+                    loadSwitchUsers();
+                  }
+                  setOpenSheet('switchUser');
+                }}
+                title={switchedUser ? `Viewing as ${switchedUser.name} (Switch User)` : 'Switch User View'}
+                aria-label="Switch User View"
+              >
+                <Users size={19} strokeWidth={2.3} />
+                {switchedUser && <span className="switch-active-dot" aria-hidden="true" />}
+              </button>
+            )}
             <button type="button" className="icon-btn" onClick={handleRefresh} title="Refresh" aria-label="Refresh">
               <svg
                 viewBox="0 0 24 24"
@@ -1017,15 +1117,49 @@ export default function App() {
 
               <div className="nav-drawer-foot">
                 <div className="nav-user-card">
-                  <div className="nav-user-avatar">{authUser.name.slice(0, 1).toUpperCase()}</div>
+                  <div className="nav-user-avatar">
+                    {(effectiveUser?.name || authUser.name).slice(0, 1).toUpperCase()}
+                  </div>
                   <div className="nav-user-meta">
-                    <div className="nav-user-name">{authUser.name}</div>
-                    <div className="nav-user-sub">{`${authUser.type} • ${authUser.maskedEmail}`}</div>
+                    <div className="nav-user-name">
+                      {effectiveUser?.name || authUser.name}
+                      {switchedUser ? ' (Preview)' : ''}
+                    </div>
+                    <div className="nav-user-sub">
+                      {`${effectiveUser?.type || authUser.type} • ${effectiveUser?.maskedEmail || authUser.maskedEmail}`}
+                    </div>
                     <div className="nav-user-scope" title={territoryScope.summaryLabel}>
                       {territoryScope.unrestricted ? '🌐 All States Access' : `📍 ${territoryScope.summaryLabel}`}
                     </div>
                   </div>
                 </div>
+                {isDeveloper && (
+                  <div className="nav-switch-actions">
+                    <button
+                      type="button"
+                      className="nav-switch-btn"
+                      onClick={() => {
+                        setNavOpen(false);
+                        if (!switchUsers.length && !switchUsersLoading) {
+                          loadSwitchUsers();
+                        }
+                        setOpenSheet('switchUser');
+                      }}
+                    >
+                      <ArrowLeftRight size={15} />
+                      <span>{switchedUser ? 'Change User View' : 'Switch User'}</span>
+                    </button>
+                    {switchedUser && (
+                      <button
+                        type="button"
+                        className="nav-switch-reset-btn"
+                        onClick={() => handleSelectSwitchUser(null)}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                )}
                 <button type="button" className="nav-logout-btn" onClick={handleLogout}>
                   <LogOut size={16} />
                   <span>Sign Out</span>
@@ -1037,6 +1171,35 @@ export default function App() {
       </AnimatePresence>
 
       <main>
+        {isDeveloper && switchedUser && (
+          <div className="dev-preview-banner" role="status">
+            <div className="dev-preview-copy">
+              <div className="dev-preview-title">
+                {`👁️ Previewing as ${switchedUser.name}`}
+              </div>
+              <div className="dev-preview-sub">
+                {`${switchedUser.type} • ${territoryScope.unrestricted ? 'All States Access' : territoryScope.summaryLabel}`}
+              </div>
+            </div>
+            <div className="dev-preview-actions">
+              <button
+                type="button"
+                className="dev-preview-btn"
+                onClick={() => setOpenSheet('switchUser')}
+              >
+                Switch
+              </button>
+              <button
+                type="button"
+                className="dev-preview-btn exit"
+                onClick={() => handleSelectSwitchUser(null)}
+              >
+                Exit
+              </button>
+            </div>
+          </div>
+        )}
+
         <section className="stats" id="stats">
           {statItems.map((it, i) => {
             const odd = statItems.length % 2 === 1;
@@ -1404,6 +1567,21 @@ export default function App() {
         leadsHeaders={leadsHeaders}
         onClose={() => setOpenSheet(null)}
       />
+
+      {isDeveloper && authUser && (
+        <SwitchUserSheet
+          open={openSheet === 'switchUser'}
+          developerUser={authUser}
+          switchedUser={switchedUser}
+          users={switchUsers}
+          loading={switchUsersLoading}
+          error={switchUsersError}
+          territoryRules={territoryRules}
+          onSelectUser={handleSelectSwitchUser}
+          onRetry={loadSwitchUsers}
+          onClose={() => setOpenSheet(null)}
+        />
+      )}
 
       <div className={`toast ${toastVisible ? 'show' : ''}`} id="toast">
         {toastMsg}
