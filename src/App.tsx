@@ -303,8 +303,8 @@ export default function App() {
         }
 
         if (!payload) {
-          const ssId = '1ylabmqWpF-6NKUdHO8DzUiviE88fvylJt4W6N6M_jUE';
-          const url = `https://docs.google.com/spreadsheets/d/${ssId}/gviz/tq?tqx=out:json&headers=1&sheet=Master`;
+          const ssId = '10Ujm_LJJf-Jb5VWVcep1CoD1RVOJ1g2Y-3GpRnWY_x8';
+          const url = `https://docs.google.com/spreadsheets/d/${ssId}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent('Pending_Leads_mobile_app')}`;
           const r = await fetch(url);
           if (!r.ok) throw new Error(`Failed to fetch Hot Leads sheet (${r.status})`);
           const text = await r.text();
@@ -909,7 +909,7 @@ export default function App() {
           </div>
           <div className="loading-text">{view === 'leads' ? 'Loading Hot Leads...' : 'Loading Data...'}</div>
           <div className="loading-sub">
-            {view === 'leads' ? 'Fetching from Master sheet' : 'Fetching records, please wait'}
+            {view === 'leads' ? 'Fetching from Pending_Leads_mobile_app sheet' : 'Fetching records, please wait'}
           </div>
         </div>
       </div>

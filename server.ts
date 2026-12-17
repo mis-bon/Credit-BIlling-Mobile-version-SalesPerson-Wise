@@ -18,8 +18,8 @@ const DEFAULT_APPS_SCRIPT_URL =
 const MAIN_COLS = 20;
 const CREDIT_COLS = 19;
 
-const HOT_LEADS_SS_ID = '1ylabmqWpF-6NKUdHO8DzUiviE88fvylJt4W6N6M_jUE';
-const HOT_LEADS_SHEET = 'Master';
+const HOT_LEADS_SS_ID = '10Ujm_LJJf-Jb5VWVcep1CoD1RVOJ1g2Y-3GpRnWY_x8';
+const HOT_LEADS_SHEET = 'Pending_Leads_mobile_app';
 const HOT_LEADS_GID = 0;
 const HOT_LEADS_COLS = 15; // A:O
 
