@@ -349,9 +349,11 @@ body.theme-leads .nav-drawer {
   padding: 2px 8px 4px;
 }
 .nav-item {
+  --item-theme: #4b6cb7;
   position: relative;
   width: 100%;
   border: 1px solid rgba(226, 232, 240, 0.72);
+  border-bottom: 2.5px solid var(--item-theme);
   background: rgba(255, 255, 255, 0.62);
   color: var(--text);
   display: flex;
@@ -364,9 +366,16 @@ body.theme-leads .nav-drawer {
   text-align: left;
   transition: transform 0.18s, background 0.18s, border-color 0.18s;
 }
+.nav-item.nav-tab-overdue {
+  --item-theme: #be123c;
+}
+.nav-item.nav-tab-leads {
+  --item-theme: #d97706;
+}
 .nav-item:hover {
   background: rgba(255, 255, 255, 0.94);
   border-color: var(--border);
+  border-bottom-color: var(--item-theme);
   transform: translateX(2px);
 }
 .nav-item.active,

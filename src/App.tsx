@@ -1072,7 +1072,7 @@ export default function App() {
                       <motion.button
                         key={p.key}
                         type="button"
-                        className={`nav-item ${isActive ? 'active' : ''}`}
+                        className={`nav-item nav-tab-${p.key} ${isActive ? 'active' : ''}`}
                         onClick={() => handleTabSelect(p.key)}
                         initial={{opacity: 0, x: -24}}
                         animate={{opacity: 1, x: 0}}
